@@ -105,4 +105,5 @@ The Compose file passes the common ones through from `.env`; the rest go in a
 | `KEPT_GOOGLE_CLIENT_SECRET` |  | Google sign-in: the OAuth client secret; never logged |
 | `KEPT_CF_ACCESS_TEAM_URL` |  | Cloudflare Access sign-in: the team address, `https://<team>.cloudflareaccess.com`; set with `KEPT_CF_ACCESS_AUD`, everyone Access lets in is signed in by email address with no second sign-in, and a new person gets an account in every shared location |
 | `KEPT_CF_ACCESS_AUD` |  | Cloudflare Access sign-in: the Access application's audience (AUD) tag |
+| `KEPT_CF_ACCESS_AGENTS` |  | Cloudflare Access sign-in: AI agents at `/mcp`, comma-separated `<service token client id>=<personal token>`; an agent Access lets in with that service token acts as that personal token, with its scope and locations, without sending it; never logged |
 | `KEPT_APPRISE_URL` |  | Apprise channels: the Apprise API server, e.g. `http://apprise:8000`; unset, people can’t add Apprise channels |

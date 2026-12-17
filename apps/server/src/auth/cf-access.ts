@@ -1,3 +1,4 @@
+import type { IncomingHttpHeaders } from 'node:http';
 import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthEndpoint, isAPIError } from 'better-auth/api';
 import { setSessionCookie } from 'better-auth/cookies';
@@ -28,7 +29,8 @@ import { isUndeliverableEmail } from './emails.js';
 //   anyone's Personal location). They are not made an instance admin. An account that exists is
 //   only signed in: what was changed or taken away in Kept stays so.
 // - The token must name a person (`email`). An Access service token's carries `common_name`
-//   instead: a program gets no browser session; it uses a personal token or OAuth (tokens/, oauth/).
+//   instead: a program gets no browser session. It uses a personal token or OAuth (tokens/, oauth/),
+//   or at `/mcp` the personal token KEPT_CF_ACCESS_AGENTS pairs it with (accessAgent()).
 // - Kept follows Access: a browser signed in to Kept as someone else is switched to the person
 //   Access names, and the other session ends. So a shared browser is never the wrong person.
 // - The result is an ordinary session: the same cookie, lifetime, sign-out, ban check and
@@ -61,6 +63,16 @@ export function accessKeys(teamUrl: string, fetcher: typeof fetch): JWTVerifyGet
   });
 }
 
+async function verified(token: string, config: CfAccessConfig, keys: JWTVerifyGetKey) {
+  const { payload } = await jwtVerify(token, keys, {
+    algorithms: ['RS256'],
+    issuer: config.teamUrl,
+    audience: config.audience,
+    requiredClaims: ['exp'],
+  });
+  return payload;
+}
+
 const Email = z.email();
 
 /** The address of the person Access signed in, or null for a token that names none (a service
@@ -70,12 +82,7 @@ export async function accessPerson(
   config: CfAccessConfig,
   keys: JWTVerifyGetKey,
 ): Promise<string | null> {
-  const { payload } = await jwtVerify(token, keys, {
-    algorithms: ['RS256'],
-    issuer: config.teamUrl,
-    audience: config.audience,
-    requiredClaims: ['exp'],
-  });
+  const payload = await verified(token, config, keys);
   if (payload.common_name) return null;
   const email = Email.safeParse(payload.email);
   // `.invalid` is managed accounts' own domain (D176).
@@ -243,6 +250,39 @@ export function visitorSignIn(opts: VisitorSignInOptions): VisitorSignIn {
       const { code, message } = err as { code?: unknown; message?: unknown };
       const reason = isAPIError(err) ? err.body?.code : (code ?? message);
       opts.log?.warn({ reason }, 'Cloudflare Access sign-in failed');
+      return null;
+    }
+  };
+}
+
+/** The personal token an agent's request stands for, or null: no valid Access token, a person's,
+ * or a service token nobody paired. Never throws. */
+export type AccessAgent = (headers: IncomingHttpHeaders) => Promise<string | null>;
+
+/**
+ * AI agents at `/mcp` behind Access (KEPT_CF_ACCESS_AGENTS): the agent sends its Access service
+ * token, and Kept treats the request as if it carried the paired personal token. That token is an
+ * ordinary one from Settings → Connections, so its scope, its locations, its name in the history
+ * and revoking it all work as they do for any other.
+ */
+export function accessAgent(opts: {
+  agents: ReadonlyMap<string, string>;
+  config: CfAccessConfig;
+  keys: JWTVerifyGetKey;
+  log?: VisitorSignInOptions['log'];
+}): AccessAgent {
+  return async (headers) => {
+    const token = headers[ACCESS_TOKEN_HEADER];
+    if (typeof token !== 'string') return null;
+    try {
+      const { common_name: client } = await verified(token, opts.config, opts.keys);
+      if (typeof client !== 'string') return null;
+      const paired = opts.agents.get(client) ?? null;
+      if (!paired) opts.log?.warn({ client }, 'Cloudflare Access agent refused: not in the list');
+      return paired;
+    } catch (err) {
+      const { code, message } = err as { code?: unknown; message?: unknown };
+      opts.log?.warn({ reason: code ?? message }, 'Cloudflare Access agent refused');
       return null;
     }
   };

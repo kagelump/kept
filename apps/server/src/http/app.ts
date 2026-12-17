@@ -61,7 +61,7 @@ import { type BuildInfo, healthRoutes } from './health.js';
 import { ingressCookieHeader, ingressFraming, ingressHook } from './ingress.js';
 import { dbModuleLoader, type ModuleLoader, modulePreHandler } from './modules.js';
 import { proxyReturnRoutes } from './proxy-return.js';
-import { registerInventoryRoutes } from './routes.js';
+import { type InventoryDeps, registerInventoryRoutes } from './routes.js';
 import { shareGuard, shareRoutes } from './share.js';
 import { spaFallback, type WebBundle, webRoutes } from './web.js';
 
@@ -111,6 +111,8 @@ export type AppOptions = {
   auth?: Auth | null;
   /** Sign-in through Cloudflare Access (auth/cf-access.ts visitorSignIn). Omit: off. */
   signInVisitor?: SessionHookOptions['signInVisitor'];
+  /** AI agents behind Cloudflare Access, for `/mcp` (auth/cf-access.ts accessAgent). Omit: none. */
+  accessAgent?: InventoryDeps['accessAgent'];
   /** Outgoing mail for Kept's own flows (email change). Defaults to logging that it is due. */
   mailer?: Mailer;
   /** Called for every request that got a scope: ensureAccount's cached check. */
@@ -384,6 +386,7 @@ export async function buildApp(opts: AppOptions): Promise<KeptApp> {
     syncKey: opts.syncKey ?? null,
     tokenKey,
     auth,
+    accessAgent: opts.accessAgent ?? null,
     notify: {
       push: opts.notify?.push ?? null,
       appriseUrl: opts.notify?.appriseUrl ?? null,

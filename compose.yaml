@@ -236,6 +236,7 @@ services:
       KEPT_GOOGLE_CLIENT_SECRET: ${KEPT_GOOGLE_CLIENT_SECRET:-}
       KEPT_CF_ACCESS_TEAM_URL: ${KEPT_CF_ACCESS_TEAM_URL:-}
       KEPT_CF_ACCESS_AUD: ${KEPT_CF_ACCESS_AUD:-}
+      KEPT_CF_ACCESS_AGENTS: ${KEPT_CF_ACCESS_AGENTS:-}
       # Check for new versions (D65): off by default and an admin setting; true or false locks it.
       KEPT_UPDATE_CHECK: ${KEPT_UPDATE_CHECK:-}
       # Tracing to your own OpenTelemetry collector (D84): unset, nothing is loaded or sent.

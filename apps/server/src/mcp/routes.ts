@@ -30,6 +30,8 @@ import { MCP_BODY_LIMIT, mcpHandler } from './server.js';
 //    `resource_metadata` when OAuth is on so a client can find the authorization server.
 //    `expectedResource`: the verifier reports each token's audience in `AuthInfo.resource`, and
 //    the SDK refuses one that isn't `<public URL>/mcp`.
+//    Behind Cloudflare Access, an agent's service token may stand for the personal token it is
+//    paired with (auth/cf-access.ts accessAgent(), KEPT_CF_ACCESS_AGENTS).
 // The route itself is `auth: 'none'` (no session lookup, no CSRF for a bearer): the token is the
 // only credential. Each tool call is limited and audited per token (mcp/server.ts).
 //
@@ -128,7 +130,10 @@ export async function mcpRoutes(app: KeptApp, deps: InventoryDeps): Promise<void
       const challenge = resourceMetadataUrl ? { resourceMetadataUrl } : {};
       let authInfo: Awaited<ReturnType<typeof verifyBearerToken>>;
       try {
-        authInfo = await verifyBearerToken(req.headers.authorization, {
+        // A bearer the client sent always decides; only without one may Access's agent stand in.
+        const agent = req.headers.authorization ? null : await deps.accessAgent?.(req.headers);
+        const bearer = agent ? `Bearer ${agent}` : req.headers.authorization;
+        authInfo = await verifyBearerToken(bearer, {
           verifier,
           expectedResource: resource,
           ...challenge,
