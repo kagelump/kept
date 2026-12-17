@@ -9,6 +9,7 @@ import { aiNoticeHooks } from './ai/notices.js';
 import { createAiDeps } from './ai/routes.js';
 import { allowPrivateAddresses } from './ai/runtime.js';
 import { createAuth } from './auth/auth.js';
+import { accessKeys, cfAccessConfigOf, newcomers, visitorSignIn } from './auth/cf-access.js';
 import { googleConfigOf, setGoogleStatus } from './auth/google.js';
 import { bootOidc, oidcConfigOf, oidcInvites } from './auth/oidc.js';
 import { resticOf } from './backup/config.js';
@@ -318,9 +319,11 @@ export async function startKept(env: Env, opts: StartOptions = {}): Promise<Runn
         google,
         smtp: smtpFacts(env.KEPT_SMTP_URL, env.KEPT_SMTP_FROM ?? defaultFrom(env.KEPT_PUBLIC_URL)),
       }).catch((err: unknown) => logger.error({ err }, 'configuration notices failed'));
+      const cfAccess = cfAccessConfigOf(env);
       const auth = createAuth({
         oidc,
         google: google ? { ...google, invites: oidcInvites(pools.app) } : null,
+        cfAccess: cfAccess ? newcomers(pools, bossQueue(boss)) : null,
         pool: pools.auth,
         env,
         mail: authMail(mailer),
@@ -367,6 +370,16 @@ export async function startKept(env: Env, opts: StartOptions = {}): Promise<Runn
         env.KEPT_HA && env.KEPT_HA_LINK_SECRET_FILE
           ? (await readFile(env.KEPT_HA_LINK_SECRET_FILE, 'utf8')).trim()
           : null;
+      // Sign-in through Cloudflare Access: its keys are fetched on the first sign-in, not at start.
+      const signInVisitor = cfAccess
+        ? visitorSignIn({
+            auth,
+            pools,
+            config: cfAccess,
+            keys: accessKeys(cfAccess.teamUrl, guardedFetch({ allowPrivate: false })),
+            log: logger,
+          })
+        : null;
       app = await buildApp({
         env,
         pools,
@@ -376,6 +389,7 @@ export async function startKept(env: Env, opts: StartOptions = {}): Promise<Runn
         build: opts.build ?? { version: KEPT_VERSION, revision: process.env.KEPT_REVISION ?? null },
         web,
         auth,
+        signInVisitor,
         mailer,
         onScope: accounts.onScope,
         jobs: bossQueue(boss),

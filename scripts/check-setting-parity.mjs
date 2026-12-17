@@ -98,6 +98,12 @@ export const NOT_IN_HA_APP = {
       'KEPT_BACKUP_TIME',
     ].map((k) => [k, "Home Assistant's backups are the backup here"]),
   ),
+  ...Object.fromEntries(
+    ['KEPT_CF_ACCESS_TEAM_URL', 'KEPT_CF_ACCESS_AUD'].map((k) => [
+      k,
+      'Home Assistant signs people in there',
+    ]),
+  ),
   KEPT_AI_MOCK: 'tests only',
   KEPT_EVAL_DIR: 'development only',
   // Not offered in the app as of 1.14.4; decide when someone asks.

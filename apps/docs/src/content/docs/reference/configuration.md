@@ -103,4 +103,6 @@ The Compose file passes the common ones through from `.env`; the rest go in a
 | `KEPT_OIDC_SCOPES` | `openid email profile` | OIDC sign-in: the scopes asked for, space-separated |
 | `KEPT_GOOGLE_CLIENT_ID` |  | Google sign-in: the OAuth client id from Google Cloud; set with the secret, Google sign-in is on (invite only, never autoprovision) |
 | `KEPT_GOOGLE_CLIENT_SECRET` |  | Google sign-in: the OAuth client secret; never logged |
+| `KEPT_CF_ACCESS_TEAM_URL` |  | Cloudflare Access sign-in: the team address, `https://<team>.cloudflareaccess.com`; set with `KEPT_CF_ACCESS_AUD`, everyone Access lets in is signed in by email address with no second sign-in, and a new person gets an account in every shared location |
+| `KEPT_CF_ACCESS_AUD` |  | Cloudflare Access sign-in: the Access application's audience (AUD) tag |
 | `KEPT_APPRISE_URL` |  | Apprise channels: the Apprise API server, e.g. `http://apprise:8000`; unset, people can’t add Apprise channels |

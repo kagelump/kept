@@ -18,6 +18,7 @@ import { isApiError } from '@/api/client';
 import { keys } from '@/api/queries';
 import type { SetupStatus } from '@/api/types';
 import { lastKnownShell, lockOffline } from '@/offline/open';
+import { toProxySignIn } from './proxy-sign-in';
 
 /** The browser says there is no network at all (not merely a server that can't be reached). */
 const browserOffline = () => typeof navigator !== 'undefined' && navigator.onLine === false;
@@ -67,8 +68,13 @@ export async function signedInGate({
     if (isApiError(e) && e.code === 'mfa_required')
       throw redirect({ to: '/signin/two-factor', search: next, replace: true });
     if (!isApiError(e)) throw e; // a redirect, or a bug
-    // The network failed (the browser thinks it's online): the phone's copy, if there is one.
-    if (e.code === 'offline' && (await startFromPhone(qc))) return;
+    if (e.code === 'offline') {
+      // A sign-in page in front of Kept is in the way: the browser is leaving for it, so nothing
+      // loads here meanwhile.
+      if (await toProxySignIn(location.href)) return new Promise<never>(() => {});
+      // The network failed (the browser thinks it's online): the phone's copy, if there is one.
+      if (await startFromPhone(qc)) return;
+    }
     // Anything else (server down, nothing on the phone): the component shows it with a retry.
   }
 }

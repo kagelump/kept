@@ -22,6 +22,7 @@ export type EnvErrorCode =
   | 'embeddings_unavailable'
   | 'oidc_incomplete'
   | 'google_incomplete'
+  | 'cf_access_incomplete'
   | 'tls_files_partial';
 
 export class EnvError extends Error {
@@ -548,6 +549,17 @@ const schema = z.object({
     .string()
     .optional()
     .describe('Google sign-in: the OAuth client secret; never logged'),
+  // Sign-in through Cloudflare Access, for a Kept behind it (auth/cf-access.ts). Both, or neither.
+  KEPT_CF_ACCESS_TEAM_URL: z
+    .url({ protocol: /^https$/ })
+    .optional()
+    .describe(
+      'Cloudflare Access sign-in: the team address, `https://<team>.cloudflareaccess.com`; set with `KEPT_CF_ACCESS_AUD`, everyone Access lets in is signed in by email address with no second sign-in, and a new person gets an account in every shared location',
+    ),
+  KEPT_CF_ACCESS_AUD: z
+    .string()
+    .optional()
+    .describe("Cloudflare Access sign-in: the Access application's audience (AUD) tag"),
   // 1.5 (D232): the Apprise API server Apprise channels go through.
   KEPT_APPRISE_URL: httpUrl()
     .optional()
@@ -1119,6 +1131,15 @@ export async function loadEnv(
     throw new EnvError(
       'KEPT_GOOGLE_CLIENT_ID and KEPT_GOOGLE_CLIENT_SECRET are set together, or neither',
       'google_incomplete',
+    );
+  }
+
+  // Kept trusts only an Access sign-in it can verify, which takes both.
+  if (Boolean(env.KEPT_CF_ACCESS_TEAM_URL) !== Boolean(env.KEPT_CF_ACCESS_AUD)) {
+    const missing = env.KEPT_CF_ACCESS_AUD ? 'KEPT_CF_ACCESS_TEAM_URL' : 'KEPT_CF_ACCESS_AUD';
+    throw new EnvError(
+      `KEPT_CF_ACCESS_TEAM_URL and KEPT_CF_ACCESS_AUD are set together or not at all; ${missing} is missing`,
+      'cf_access_incomplete',
     );
   }
 

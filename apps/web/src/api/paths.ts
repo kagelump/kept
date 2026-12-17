@@ -60,6 +60,8 @@ export const paths = {
   /** D147: `{version, revision, source}` (apps/server/src/http/health.ts). */
   version: '/version',
   setup: `${V1}/setup`,
+  /** 302 to `next`, a page of ours: through a proxy's sign-in and back (http/proxy-return.ts). */
+  proxyReturn: (next: string) => `${V1}/proxy-return?next=${seg(next)}`,
   me: `${V1}/me`,
   mySessions: `${V1}/me/sessions`,
   mySession: (id: string) => `${V1}/me/sessions/${seg(id)}`,

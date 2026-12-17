@@ -14,6 +14,7 @@ import { betterAuthTables } from '../db/schema/auth.js';
 import { cimdFetch } from '../oauth/cimd-fetch.js';
 import { type OAuthServerOptions, oauthPlugins } from '../oauth/plugin.js';
 import { endRefreshTokens } from '../oauth/refresh-tokens.js';
+import { cfAccessPlugin, type NewcomerDeps } from './cf-access.js';
 import { CLIENT_IP_HEADER } from './client-ip.js';
 import { isUndeliverableEmail } from './emails.js';
 import type { GoogleConfig } from './google.js';
@@ -104,6 +105,8 @@ export type AuthDeps = {
   /** 1.2 (D226): Google sign-in, when KEPT_GOOGLE_CLIENT_ID and _SECRET are set, with the invite
    * doors its first sign-in claims (auth/google.ts). Absent: no Google. */
   google?: (GoogleConfig & { invites: OidcInvites }) | null;
+  /** Sign-in through Cloudflare Access (auth/cf-access.ts). Absent: no such sign-in. */
+  cfAccess?: NewcomerDeps | null;
   /** D273: the Home Assistant app (KEPT_HA). Better Auth then also trusts Home Assistant's origin
    * for an ingress request. Absent or false: only KEPT_PUBLIC_URL's. */
   ingress?: boolean;
@@ -560,6 +563,7 @@ export function createAuth(deps: AuthDeps) {
       ...(external ? [keptOidc({ findInvite: external.find })] : []),
       // The OAuth provider for MCP connectors, with CIMD (oauth/plugin.ts).
       ...(oauth ? oauthPlugins(oauth) : []),
+      ...(deps.cfAccess ? [cfAccessPlugin(deps.cfAccess)] : []),
       keptSecurity({
         pool,
         notify,

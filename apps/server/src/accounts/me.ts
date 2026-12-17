@@ -93,7 +93,11 @@ export async function meRoutes(
 
   app.get(
     '/api/v1/me',
-    { config: { allowDeletionPending: true }, schema: { response: { 200: Me } } },
+    {
+      // The web app's first signed-in request, so a visitor Cloudflare Access let in is signed in here.
+      config: { allowDeletionPending: true, signInVisitor: true },
+      schema: { response: { 200: Me } },
+    },
     async (req) => {
       const kept = await scopedRead(pools, req, async (_tx, client) => {
         const profile = await client.query<{
