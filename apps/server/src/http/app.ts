@@ -60,6 +60,7 @@ import { toErrorReply } from './errors.js';
 import { type BuildInfo, healthRoutes } from './health.js';
 import { ingressCookieHeader, ingressFraming, ingressHook } from './ingress.js';
 import { dbModuleLoader, type ModuleLoader, modulePreHandler } from './modules.js';
+import { proxyReturnRoutes } from './proxy-return.js';
 import { registerInventoryRoutes } from './routes.js';
 import { shareGuard, shareRoutes } from './share.js';
 import { spaFallback, type WebBundle, webRoutes } from './web.js';
@@ -108,6 +109,8 @@ export type AppOptions = {
   /** Better Auth (auth/auth.ts), mounted at /api/v1/auth/*. Without it no request has a
    * session, so every 'required' route answers 401 (tests of the bare skeleton). */
   auth?: Auth | null;
+  /** Sign-in through Cloudflare Access (auth/cf-access.ts visitorSignIn). Omit: off. */
+  signInVisitor?: SessionHookOptions['signInVisitor'];
   /** Outgoing mail for Kept's own flows (email change). Defaults to logging that it is due. */
   mailer?: Mailer;
   /** Called for every request that got a scope: ensureAccount's cached check. */
@@ -274,6 +277,7 @@ export async function buildApp(opts: AppOptions): Promise<KeptApp> {
       auth,
       pools: opts.pools,
       trustedProxies,
+      signInVisitor: opts.signInVisitor ?? null,
       ...(opts.onScope ? { onScope: opts.onScope } : {}),
     }),
   );
@@ -359,6 +363,7 @@ export async function buildApp(opts: AppOptions): Promise<KeptApp> {
 
   if (web) await webRoutes(app, web);
   await shareRoutes(app);
+  await proxyReturnRoutes(app);
 
   await meSessionRoutes(app, { pools: opts.pools });
   await meRoutes(app, { pools: opts.pools });

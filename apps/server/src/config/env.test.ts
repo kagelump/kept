@@ -1017,6 +1017,20 @@ describe('embeddings and OIDC (S6.7)', () => {
       code: 'google_incomplete',
     });
   });
+
+  it('Cloudflare Access sign-in: the team address, on https, and the AUD together', async () => {
+    const both = { KEPT_CF_ACCESS_TEAM_URL: 'https://team.example.com', KEPT_CF_ACCESS_AUD: 'aud' };
+    expect((await load(both)).KEPT_CF_ACCESS_AUD).toBe('aud');
+    for (const name of Object.keys(both)) {
+      await expect(load({ ...both, [name]: '' })).rejects.toMatchObject({
+        code: 'cf_access_incomplete',
+        message: expect.stringContaining(`${name} is missing`),
+      });
+    }
+    await expect(
+      load({ ...both, KEPT_CF_ACCESS_TEAM_URL: 'http://team.example.com' }),
+    ).rejects.toMatchObject({ code: 'invalid_env' });
+  });
 });
 
 describe('KEPT_EXTRA_ADDRESSES (#405)', () => {

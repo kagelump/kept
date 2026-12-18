@@ -90,6 +90,15 @@ Kept uses Better Auth on its own login and schema. What an account can sign in w
 - **Google**, when `KEPT_GOOGLE_CLIENT_ID` and `KEPT_GOOGLE_CLIENT_SECRET` are set, with the
   redirect URI Admin → Status shows. The same rules as OIDC, except that nobody gets in by
   domain: only an existing account that linked Google, or an invited person.
+- **Cloudflare Access**, for a household's Kept behind it, when `KEPT_CF_ACCESS_TEAM_URL` and
+  `KEPT_CF_ACCESS_AUD` are set. Nobody signs in twice: Kept checks the signature, issuer, audience
+  and expiry of the token Access adds to each request, and signs the person in to the account with
+  that email address. A request that reaches Kept another way meets the usual sign-in page. The
+  Access policy is the guest list: someone new gets an account, as an admin of every shared
+  location that exists then, but not of the server. Because the address alone decides, keep open
+  sign-up off, and require an Access sign-in method that proves the address. Two-factor on an
+  account still applies, and a disabled account stays out. Removing someone from the policy doesn't
+  end their account: disable it too. A service token never starts a session.
 - **Linking and unlinking** an outside sign-in happen in Settings → Me → Sign-in methods.
   Linking needs a sign-in in the last ten minutes; unlinking asks for the password (or that
   recent sign-in on an account without one). An account keeps at least one way in.

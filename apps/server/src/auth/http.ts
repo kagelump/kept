@@ -10,6 +10,7 @@ import { AppError, invalid, unauthenticated } from '../http/errors.js';
 import { proxiesFor, scopeCookieToIngress } from '../http/ingress.js';
 import { isExtraAddress, isMainAddressOnly } from './addresses.js';
 import { AUTH_BASE_PATH, type Auth } from './auth.js';
+import type { VisitorSignIn } from './cf-access.js';
 import { authRequestHeaders, ClientIpError, requestClientIp } from './client-ip.js';
 import { INGRESS_ORIGIN_HEADER } from './ingress-origin.js';
 import { gateSession, type ResolvedSession, resolveSession } from './session.js';
@@ -47,6 +48,9 @@ declare module 'fastify' {
     allowMfaPending?: boolean;
     /** Lets an account in its grace before deletion (D225) reach this route. */
     allowDeletionPending?: boolean;
+    /** A visitor Cloudflare Access let in, without a session, is signed in here
+     * (auth/cf-access.ts). Nothing unless that sign-in is on. */
+    signInVisitor?: boolean;
   }
   interface FastifyRequest {
     /** The resolved Better Auth session, when the route looked one up; null otherwise. */
@@ -216,10 +220,20 @@ export function forwardCookies(reply: FastifyReply, headers: Headers | null | un
   reply.header('set-cookie', [...before.map(String), ...cookies]);
 }
 
+/** The `Cookie` header a browser would answer these Set-Cookie headers with. */
+function cookiePairs(headers: Headers): string {
+  return headers
+    .getSetCookie()
+    .map((line) => line.split(';', 1)[0])
+    .join('; ');
+}
+
 export type SessionHookOptions = {
   auth: Auth | null;
   pools: Pick<Pools, 'auth'>;
   trustedProxies: readonly string[];
+  /** Sign-in through Cloudflare Access, when it is on (auth/cf-access.ts). */
+  signInVisitor?: VisitorSignIn | null;
   /** Runs for every request that got a scope (the cached ensureAccount check). */
   onScope?: (req: FastifyRequest, scope: Scope, headers: Headers) => Promise<void>;
 };
@@ -242,6 +256,17 @@ export function sessionHook(opts: SessionHookOptions) {
       // KEPT_HTTP_SIGN_IN_DAYS, D274).
       forwardCookies(reply, resolved.responseHeaders);
       session = resolved.session;
+    }
+    // A session of the same person is left as it is, waiting for its second factor or not. The new
+    // cookie follows any that cleared a stale one.
+    if (opts.auth && opts.signInVisitor && req.routeOptions.config.signInVisitor) {
+      headers ??= authHeaders(req, opts.trustedProxies);
+      const cookies = await opts.signInVisitor(headers, session);
+      if (cookies) {
+        forwardCookies(reply, cookies);
+        headers.set('cookie', cookiePairs(cookies));
+        session = (await resolveSession(opts.auth, opts.pools.auth, headers)).session;
+      }
     }
     req.authSession = session;
     const decision = gateSession(session);
