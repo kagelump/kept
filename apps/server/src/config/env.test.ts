@@ -1031,6 +1031,23 @@ describe('embeddings and OIDC (S6.7)', () => {
       load({ ...both, KEPT_CF_ACCESS_TEAM_URL: 'http://team.example.com' }),
     ).rejects.toMatchObject({ code: 'invalid_env' });
   });
+
+  it('AI agents behind Cloudflare Access: pairs of client id and personal token, never shown', async () => {
+    const token = `kpt_AbCd1234_${'x'.repeat(43)}`;
+    const base = { KEPT_CF_ACCESS_TEAM_URL: 'https://team.example.com', KEPT_CF_ACCESS_AUD: 'aud' };
+    const env = await load({ ...base, KEPT_CF_ACCESS_AGENTS: `one.access=${token}` });
+    expect(env.KEPT_CF_ACCESS_AGENTS).toBe(`one.access=${token}`);
+    expect(JSON.stringify(env)).not.toContain(token);
+    expect(inspect(env)).not.toContain(token);
+    for (const bad of ['one.access', `=${token}`, 'one.access=abc', `a=${token},a=${token}`]) {
+      const failed = load({ ...base, KEPT_CF_ACCESS_AGENTS: bad });
+      await expect(failed, bad).rejects.toMatchObject({ code: 'invalid_env' });
+      await expect(failed, bad).rejects.not.toThrow(token);
+    }
+    await expect(load({ KEPT_CF_ACCESS_AGENTS: `one.access=${token}` })).rejects.toMatchObject({
+      code: 'cf_access_incomplete',
+    });
+  });
 });
 
 describe('KEPT_EXTRA_ADDRESSES (#405)', () => {

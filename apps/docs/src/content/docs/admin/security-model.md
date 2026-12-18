@@ -99,6 +99,9 @@ Kept uses Better Auth on its own login and schema. What an account can sign in w
   sign-up off, and require an Access sign-in method that proves the address. Two-factor on an
   account still applies, and a disabled account stays out. Removing someone from the policy doesn't
   end their account: disable it too. A service token never starts a session.
+  An AI agent can use one at `/mcp` when `KEPT_CF_ACCESS_AGENTS` pairs it with a personal token:
+  the agent sends only its Access service token, and acts as that personal token, with its scope
+  and locations. Revoke either to stop the agent.
 - **Linking and unlinking** an outside sign-in happen in Settings → Me → Sign-in methods.
   Linking needs a sign-in in the last ten minutes; unlinking asks for the password (or that
   recent sign-in on an account without one). An account keeps at least one way in.

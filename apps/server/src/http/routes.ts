@@ -5,6 +5,7 @@ import { agendaRoutes } from '../agenda/routes.js';
 import { type AiDeps, aiRoutes } from '../ai/routes.js';
 import { assistantRoutes } from '../assistant/routes.js';
 import type { Auth } from '../auth/auth.js';
+import type { AccessAgent } from '../auth/cf-access.js';
 import { boxCheckRoutes } from '../boxcheck/routes.js';
 import { calendarRoutes } from '../calendar/routes.js';
 import { captureRoutes } from '../capture/routes.js';
@@ -113,6 +114,8 @@ export type InventoryDeps = {
   /** Step 6 (T11, T12): Better Auth, for the OAuth connectors and `/mcp`'s OAuth tokens. Absent:
    * OAuth is off and `/mcp` takes personal tokens only. */
   auth?: Auth | null;
+  /** AI agents behind Cloudflare Access, for `/mcp` (auth/cf-access.ts). Absent: none. */
+  accessAgent?: AccessAgent | null;
   /** 1.4 (D231): where the mailbox routes sign in to check a mailbox; absent: imapflow. Tests
    * pass a fake. */
   mailSource?: MailSource | null;

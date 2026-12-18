@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { mixedSchemes, parseExtraAddresses, withoutMainAddress } from '../auth/addresses.js';
 import { parseTrustedProxies } from '../auth/client-ip.js';
 import { isCrockford, normaliseCrockford } from '../crypto/crockford.js';
+import { parseAccessAgents } from './access-agents.js';
 import { completeDatabaseUrls } from './db-passwords.js';
 import { effectiveMemoryBytes } from './host.js';
 
@@ -560,6 +561,15 @@ const schema = z.object({
     .string()
     .optional()
     .describe("Cloudflare Access sign-in: the Access application's audience (AUD) tag"),
+  KEPT_CF_ACCESS_AGENTS: z
+    .string()
+    .refine((v) => parseAccessAgents(v) !== null, {
+      message: 'must be <client id>=<personal token>, comma-separated, each client id once',
+    })
+    .optional()
+    .describe(
+      'Cloudflare Access sign-in: AI agents at `/mcp`, comma-separated `<service token client id>=<personal token>`; an agent Access lets in with that service token acts as that personal token, with its scope and locations, without sending it; never logged',
+    ),
   // 1.5 (D232): the Apprise API server Apprise channels go through.
   KEPT_APPRISE_URL: httpUrl()
     .optional()
@@ -706,6 +716,7 @@ export type Env = Readonly<
     | 'KEPT_VAPID_PRIVATE_KEY'
     | 'KEPT_OIDC_CLIENT_SECRET'
     | 'KEPT_GOOGLE_CLIENT_SECRET'
+    | 'KEPT_CF_ACCESS_AGENTS'
   > & {
     KEPT_SECRET_KEY: string;
     KEPT_AUTH_SECRET: string;
@@ -727,6 +738,8 @@ export type Env = Readonly<
     KEPT_OIDC_CLIENT_SECRET: string | undefined;
     /** Non-enumerable, like the keys. */
     KEPT_GOOGLE_CLIENT_SECRET: string | undefined;
+    /** Non-enumerable: it holds personal tokens (config/access-agents.ts). */
+    KEPT_CF_ACCESS_AGENTS: string | undefined;
   }
 >;
 
@@ -1093,6 +1106,7 @@ export async function loadEnv(
     KEPT_VAPID_PRIVATE_KEY: vapidPrivateKey,
     KEPT_OIDC_CLIENT_SECRET: oidcClientSecret,
     KEPT_GOOGLE_CLIENT_SECRET: googleClientSecret,
+    KEPT_CF_ACCESS_AGENTS: accessAgents,
     KEPT_IMAGE_CONCURRENCY: imageConcurrency,
     ...env
   } = parsed.data;
@@ -1139,6 +1153,13 @@ export async function loadEnv(
     const missing = env.KEPT_CF_ACCESS_AUD ? 'KEPT_CF_ACCESS_TEAM_URL' : 'KEPT_CF_ACCESS_AUD';
     throw new EnvError(
       `KEPT_CF_ACCESS_TEAM_URL and KEPT_CF_ACCESS_AUD are set together or not at all; ${missing} is missing`,
+      'cf_access_incomplete',
+    );
+  }
+
+  if (accessAgents && !env.KEPT_CF_ACCESS_AUD) {
+    throw new EnvError(
+      'KEPT_CF_ACCESS_AGENTS needs KEPT_CF_ACCESS_TEAM_URL and KEPT_CF_ACCESS_AUD',
       'cf_access_incomplete',
     );
   }
@@ -1216,6 +1237,7 @@ export async function loadEnv(
         KEPT_VAPID_PRIVATE_KEY: hidden(vapidPrivateKey),
         KEPT_OIDC_CLIENT_SECRET: hidden(oidcClientSecret),
         KEPT_GOOGLE_CLIENT_SECRET: hidden(googleClientSecret),
+        KEPT_CF_ACCESS_AGENTS: hidden(accessAgents),
         KEPT_SECRET_KEY: hidden(keys.secretKeyRaw),
         KEPT_AUTH_SECRET: hidden(keys.authSecretRaw),
         secretKey: hidden(keys.secretKey),

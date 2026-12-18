@@ -99,7 +99,7 @@ export const NOT_IN_HA_APP = {
     ].map((k) => [k, "Home Assistant's backups are the backup here"]),
   ),
   ...Object.fromEntries(
-    ['KEPT_CF_ACCESS_TEAM_URL', 'KEPT_CF_ACCESS_AUD'].map((k) => [
+    ['KEPT_CF_ACCESS_TEAM_URL', 'KEPT_CF_ACCESS_AUD', 'KEPT_CF_ACCESS_AGENTS'].map((k) => [
       k,
       'Home Assistant signs people in there',
     ]),

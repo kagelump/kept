@@ -55,6 +55,8 @@ export type TestAppOptions = {
   logger?: Parameters<typeof buildApp>[0]['logger'];
   /** Web push's setup and the test transports (notify/). */
   notify?: Parameters<typeof buildApp>[0]['notify'];
+  /** AI agents behind Cloudflare Access (auth/cf-access.ts accessAgent); none when omitted. */
+  accessAgent?: Parameters<typeof buildApp>[0]['accessAgent'];
   /** The OAuth provider for MCP connectors (oauth/plugin.ts); off when omitted. */
   oauth?: AuthDeps['oauth'];
   /** Google sign-in, configured as KEPT_GOOGLE_CLIENT_ID and _SECRET would. */
@@ -123,6 +125,7 @@ export async function testApp(db: TestDb, opts: TestAppOptions = {}): Promise<Te
     ...(opts.logger ? { logger: opts.logger } : {}),
     ...(opts.ai ? { ai: opts.ai } : {}),
     ...(opts.notify ? { notify: opts.notify } : {}),
+    ...(opts.accessAgent ? { accessAgent: opts.accessAgent } : {}),
     ...(opts.tokenKey ? { tokenKey: opts.tokenKey } : {}),
     ...(opts.web ? { web: opts.web } : {}),
     ...(opts.homeAssistantLinks ? { homeAssistantLinks: opts.homeAssistantLinks } : {}),

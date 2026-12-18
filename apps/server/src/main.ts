@@ -9,7 +9,13 @@ import { aiNoticeHooks } from './ai/notices.js';
 import { createAiDeps } from './ai/routes.js';
 import { allowPrivateAddresses } from './ai/runtime.js';
 import { createAuth } from './auth/auth.js';
-import { accessKeys, cfAccessConfigOf, newcomers, visitorSignIn } from './auth/cf-access.js';
+import {
+  accessAgent,
+  accessKeys,
+  cfAccessConfigOf,
+  newcomers,
+  visitorSignIn,
+} from './auth/cf-access.js';
 import { googleConfigOf, setGoogleStatus } from './auth/google.js';
 import { bootOidc, oidcConfigOf, oidcInvites } from './auth/oidc.js';
 import { resticOf } from './backup/config.js';
@@ -18,6 +24,7 @@ import { readableCopy } from './backup/readable/run.js';
 import { openRepo } from './backup/restic/repo.js';
 import { recordBackupRunner } from './backup/runner.js';
 import { isEntrypoint } from './cli/index.js';
+import { parseAccessAgents } from './config/access-agents.js';
 import { applyDatabasePasswordFiles } from './config/db-passwords.js';
 import { backupTargetSet, type Env, EnvError, loadEnv } from './config/env.js';
 import { secretKeysOf } from './crypto/keyring.js';
@@ -371,15 +378,18 @@ export async function startKept(env: Env, opts: StartOptions = {}): Promise<Runn
           ? (await readFile(env.KEPT_HA_LINK_SECRET_FILE, 'utf8')).trim()
           : null;
       // Sign-in through Cloudflare Access: its keys are fetched on the first sign-in, not at start.
-      const signInVisitor = cfAccess
-        ? visitorSignIn({
-            auth,
-            pools,
-            config: cfAccess,
-            keys: accessKeys(cfAccess.teamUrl, guardedFetch({ allowPrivate: false })),
-            log: logger,
-          })
-        : null;
+      const keys = cfAccess && accessKeys(cfAccess.teamUrl, guardedFetch({ allowPrivate: false }));
+      const agents = parseAccessAgents(env.KEPT_CF_ACCESS_AGENTS ?? '');
+      const signInVisitor =
+        cfAccess && keys
+          ? visitorSignIn({
+              auth,
+              pools,
+              config: cfAccess,
+              keys,
+              log: logger,
+            })
+          : null;
       app = await buildApp({
         env,
         pools,
@@ -390,6 +400,10 @@ export async function startKept(env: Env, opts: StartOptions = {}): Promise<Runn
         web,
         auth,
         signInVisitor,
+        accessAgent:
+          cfAccess && keys && agents?.size
+            ? accessAgent({ agents, config: cfAccess, keys, log: logger })
+            : null,
         mailer,
         onScope: accounts.onScope,
         jobs: bossQueue(boss),
