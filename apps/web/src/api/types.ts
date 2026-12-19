@@ -213,6 +213,8 @@ export type LocationSummary = {
   currency: string;
   memberCount: number;
   thingCount: number;
+  /** The address its links use, when the server gives it its own (KEPT_LOCATION_ADDRESSES). */
+  ownAddress?: string;
   /** Counted only for owners and admins; 0 otherwise. */
   pendingInviteCount: number;
   require2fa: boolean;

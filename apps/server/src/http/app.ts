@@ -380,7 +380,10 @@ export async function buildApp(opts: AppOptions): Promise<KeptApp> {
 
   await meSessionRoutes(app, { pools: opts.pools });
   await meRoutes(app, { pools: opts.pools });
-  await locationRoutes(app, { pools: opts.pools });
+  await locationRoutes(app, {
+    pools: opts.pools,
+    addresses: opts.env.KEPT_LOCATION_ADDRESSES,
+  });
   await memberRoutes(app, { pools: opts.pools });
   // Step 2's inventory (http/routes.ts): places, things, registries, files, search, trash, home.
   await registerInventoryRoutes(app, {

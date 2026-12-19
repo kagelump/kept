@@ -77,6 +77,24 @@ afterAll(async () => {
 });
 
 describe('the links Kept writes', () => {
+  it('a location says its own address, and one without says nothing', async () => {
+    const list = ok(await call(t, '/api/v1/locations', { as: bruce })).locations as Json[];
+    expect(list.find((l) => l.id === garage.id)?.ownAddress).toBe(GARAGE);
+    expect(list.find((l) => l.id === home.id)).not.toHaveProperty('ownAddress');
+    expect(ok(await call(t, `/api/v1/locations/${garage.id}`, { as: bruce })).ownAddress).toBe(
+      GARAGE,
+    );
+    const renamed = await call(t, `/api/v1/locations/${garage.id}`, {
+      as: bruce,
+      method: 'PATCH',
+      body: { name: 'The garage' },
+      headers: {
+        'if-match': `"${(list.find((l) => l.id === garage.id) as Json).rowVersion}"`,
+      },
+    });
+    expect(ok(renamed).ownAddress).toBe(GARAGE);
+  });
+
   it('a label’s code opens on its location’s address, in a preview, a batch and the list', async () => {
     for (const [loc, thing, base] of [
       [garage, drill, GARAGE],

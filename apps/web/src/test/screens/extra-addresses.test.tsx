@@ -42,6 +42,15 @@ describe('lib/base-path: the main address', () => {
     expect(publicOrigin()).toBe(MAIN);
   });
 
+  it('a location with an address of its own comes first, wherever the page is', () => {
+    const own = 'http://garage.lan:8080';
+    noteMainAddress(MAIN);
+    expect(publicOrigin(own)).toBe(own);
+    noteMainAddress(undefined);
+    expect(publicOrigin(own)).toBe(own);
+    expect(publicOrigin(undefined)).toBe(HERE());
+  });
+
   it('on the main address itself, nothing is elsewhere', () => {
     noteMainAddress(HERE());
     expect(mainAddressElsewhere()).toBeNull();

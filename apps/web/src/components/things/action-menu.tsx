@@ -75,13 +75,13 @@ export type Item = {
 };
 
 export function useCopyLink() {
-  const { thing } = useThingCtx();
+  const { thing, location } = useThingCtx();
   const { t } = useLingui();
   return async () => {
     try {
       // The short-ID address when there is one (D208).
-      // Kept's own address, never Home Assistant's under ingress (D273).
-      await copyText(`${publicOrigin()}/t/${addressOf(thing)}`);
+      // Its location's address, else Kept's own, never Home Assistant's under ingress (D273).
+      await copyText(`${publicOrigin(location.ownAddress)}/t/${addressOf(thing)}`);
       toast({ title: t`Link copied`, tone: 'ok' });
     } catch {
       toast({

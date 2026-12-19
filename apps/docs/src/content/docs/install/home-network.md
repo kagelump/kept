@@ -145,7 +145,7 @@ The id is in the answer of `GET /api/v1/locations`, which you can open in the br
 A location that isn't listed uses `KEPT_PUBLIC_URL`, as before.
 
 - **These use the location's address:** QR codes on labels and reports, reminders (email, ntfy,
-  Discord, webhooks and the rest), events in the calendar feed, share links and claim packs.
+  Discord, webhooks and the rest), events in the calendar feed, share links, claim packs and **Copy link**.
 - **These stay on `KEPT_PUBLIC_URL`:** sign-in mail, invites, settings, the calendar feed's own
   address, and AI apps. A push notification opens on the address the device turned them on at.
 - **Opening a page:** a thing, place, label or location opened on another of Kept's addresses goes to

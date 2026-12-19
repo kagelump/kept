@@ -64,6 +64,9 @@ export const LocationView = z.object({
   providerResolved: z.boolean(),
   /** The caller's own Personal, hidden from their lists (#392). A direct link still opens it. */
   hidden: z.boolean(),
+  /** The address its links use (KEPT_LOCATION_ADDRESSES); absent when it has none of its own, and
+   * they use KEPT_PUBLIC_URL. */
+  ownAddress: z.string().optional(),
   /** For If-Match on PATCH. */
   rowVersion: z.number().int(),
   createdAt: Iso,
