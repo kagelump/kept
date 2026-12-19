@@ -398,6 +398,7 @@ function move(l: ReportLocale) {
     boxes: [
       {
         containerId: 'c1',
+        locationId: 'l1',
         number: 1,
         name: 'Kitchen books',
         shortCode: 'B0X1QQ',
@@ -411,6 +412,7 @@ function move(l: ReportLocale) {
       },
       {
         containerId: 'c2',
+        locationId: 'l1',
         number: 2,
         name: 'Fragile',
         shortCode: null,

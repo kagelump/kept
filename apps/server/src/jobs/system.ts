@@ -21,6 +21,7 @@ import {
   readStoredBackupSettings,
 } from '../backup/settings.js';
 import { BACKUP_METRICS_KEY } from '../backup/watch.js';
+import type { LocationAddresses } from '../config/location-addresses.js';
 import type { SecretKeys } from '../crypto/keyring.js';
 import type { Pools } from '../db/pools.js';
 import { withSystem } from '../db/scope.js';
@@ -46,6 +47,8 @@ export type SystemJobDeps = {
   mailer: Mailer;
   /** KEPT_PUBLIC_URL, for the links mailed. */
   publicUrl: string;
+  /** KEPT_LOCATION_ADDRESSES: the locations whose links use an address of their own. */
+  locationAddresses?: LocationAddresses | undefined;
   log: { info: (obj: object, msg: string) => void; error: (obj: object, msg: string) => void };
   /** File storage, for jobs that delete blobs (the purge). Omitted: they skip the work
    * that would leave blobs behind, and say so in the log. */

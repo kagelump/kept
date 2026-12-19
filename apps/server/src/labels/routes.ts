@@ -129,6 +129,7 @@ async function requireLabelsOn(tx: Tx, client: pg.ClientBase, locationId: string
 export async function labelRoutes(app: KeptApp, deps: InventoryDeps): Promise<void> {
   const { pools } = deps;
   const publicUrl = deps.env.KEPT_PUBLIC_URL;
+  const addresses = deps.env.KEPT_LOCATION_ADDRESSES;
   const ctxOf = (req: FastifyRequest, tx: Tx, client: pg.PoolClient, scope: Scope): Ctx => ({
     tx,
     client,
@@ -153,7 +154,7 @@ export async function labelRoutes(app: KeptApp, deps: InventoryDeps): Promise<vo
     (req, reply) =>
       scopedWrite(pools, req, reply, async (tx, client, scope) => ({
         status: req.body.dryRun ? 200 : 201,
-        body: await createBatch(ctxOf(req, tx, client, scope), publicUrl, req.body),
+        body: await createBatch(ctxOf(req, tx, client, scope), publicUrl, req.body, addresses),
       })),
   );
 
@@ -171,7 +172,13 @@ export async function labelRoutes(app: KeptApp, deps: InventoryDeps): Promise<vo
       scopedRead(pools, req, async (tx, client) => {
         const locationId = req.query.locationId?.toLowerCase() ?? null;
         if (locationId) await requireLabelsOn(tx, client, locationId);
-        return listBatches(client, publicUrl, locationId, paginate<[string, string]>(req.query));
+        return listBatches(
+          client,
+          publicUrl,
+          locationId,
+          paginate<[string, string]>(req.query),
+          addresses,
+        );
       }),
   );
 
@@ -183,7 +190,7 @@ export async function labelRoutes(app: KeptApp, deps: InventoryDeps): Promise<vo
     },
     (req) =>
       scopedRead(pools, req, (_tx, client) =>
-        getBatch(client, publicUrl, req.params.id.toLowerCase()),
+        getBatch(client, publicUrl, req.params.id.toLowerCase(), addresses),
       ),
   );
 
@@ -200,6 +207,7 @@ export async function labelRoutes(app: KeptApp, deps: InventoryDeps): Promise<vo
           ctxOf(req, tx, client, scope),
           publicUrl,
           req.params.id.toLowerCase(),
+          addresses,
         ),
       })),
   );
@@ -217,6 +225,7 @@ export async function labelRoutes(app: KeptApp, deps: InventoryDeps): Promise<vo
           ctxOf(req, tx, client, scope),
           publicUrl,
           req.params.id.toLowerCase(),
+          addresses,
         ),
       })),
   );

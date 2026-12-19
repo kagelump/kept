@@ -49,6 +49,7 @@ export function incidentJobs(deps: SystemJobDeps): JobDefinition[] {
             pools: { app, system: deps.pools.system },
             files: deps.files ?? null,
             publicUrl: deps.publicUrl,
+            locationAddresses: deps.locationAddresses,
             log: deps.log,
           },
           scope,

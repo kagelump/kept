@@ -10,6 +10,7 @@ import {
 import { z } from 'zod';
 import { rateLimited } from '../auth/http.js';
 import { limiterKey, reserveInWindow } from '../auth/sign-in-limiter.js';
+import { addressFor } from '../config/location-addresses.js';
 import { withSystem } from '../db/scope.js';
 import type { KeptApp } from '../http/app.js';
 import { notFound } from '../http/errors.js';
@@ -134,7 +135,7 @@ export async function shareLinkRoutes(app: KeptApp, deps: InventoryDeps): Promis
             { tx, client, scope, requestId: req.id },
             req.params.id,
             req.body,
-            deps.env.KEPT_PUBLIC_URL,
+            addressFor(deps.env.KEPT_PUBLIC_URL, deps.env.KEPT_LOCATION_ADDRESSES, req.params.id),
           ),
         }),
         { redact: redactUrl },

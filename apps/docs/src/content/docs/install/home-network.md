@@ -108,7 +108,7 @@ first.
 | Passkeys | Yes, over HTTPS | No; a passkey belongs to one address |
 | Google and OIDC sign-in | Yes | The button opens `KEPT_PUBLIC_URL` |
 | AI apps (MCP, OAuth) | Yes | Connect them at `KEPT_PUBLIC_URL`: `/mcp` refuses this address, and OAuth's consent is refused here |
-| Links, labels, QR codes, mail, calendar feeds | Point here | Still point at `KEPT_PUBLIC_URL` |
+| Links, labels, QR codes, mail, calendar feeds | Point here | Still point at `KEPT_PUBLIC_URL`, unless [the location has an address](#an-address-for-each-location) |
 
 - **Each address signs in separately and installs as its own app,** because browsers keep cookies
   and offline data per address. Signing out on one leaves the other signed in; **Sign out
@@ -129,6 +129,32 @@ first.
 
 **The cost:** a page served at a listed address counts as Kept itself, and can use the sign-in of
 whoever opens it there. So list only addresses that reach this Kept, on names and IPs you control.
+
+### An address for each location
+
+With one address for each house, say, `KEPT_LOCATION_ADDRESSES` gives a location the one its links
+use. Each entry is the location's id, `=`, and `KEPT_PUBLIC_URL` or one of `KEPT_EXTRA_ADDRESSES`:
+
+```sh
+KEPT_PUBLIC_URL=https://home.example.org
+KEPT_EXTRA_ADDRESSES=https://cabin.example.org
+KEPT_LOCATION_ADDRESSES=0190f3a2-0000-7000-8000-000000000001=https://cabin.example.org
+```
+
+The id is in the answer of `GET /api/v1/locations`, which you can open in the browser while signed in.
+A location that isn't listed uses `KEPT_PUBLIC_URL`, as before.
+
+- **These use the location's address:** QR codes on labels and reports, reminders (email, ntfy,
+  Discord, webhooks and the rest), events in the calendar feed, share links and claim packs.
+- **These stay on `KEPT_PUBLIC_URL`:** sign-in mail, invites, settings, the calendar feed's own
+  address, and AI apps. A push notification opens on the address the device turned them on at.
+- **Opening a page:** a thing, place, label or location opened on another of Kept's addresses goes to
+  its location's own, so older links and labels end up in the right place. This is for someone signed
+  in on the address they opened, when the page loads. Moving around inside Kept stays where it is, and
+  so does a page the installed app opens from the phone.
+- **It isn't a lock.** Every address still opens every location its visitor can see.
+- **Your proxy** has to pass the browser's `Host` on to Kept. One that replaces it with another of
+  Kept's addresses would send those pages round in circles.
 
 ## Add HTTPS: Tailscale first
 

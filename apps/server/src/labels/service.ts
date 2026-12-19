@@ -3,6 +3,7 @@ import type pg from 'pg';
 import { z } from 'zod';
 import { actorOf } from '../audit/actor.js';
 import { audited } from '../audit/audited.js';
+import { addressFor, type LocationAddresses } from '../config/location-addresses.js';
 import { assertClientId, encodeCursor, type PageRequest } from '../http/conventions.js';
 import { AppError, invalid, notFound, pgErrorOf } from '../http/errors.js';
 import { namedOrShown } from '../locations/hidden.js';
@@ -151,6 +152,7 @@ type CellRow = {
 async function cellsOf(
   client: pg.ClientBase,
   publicUrl: string,
+  addresses: LocationAddresses | undefined,
   batches: readonly BatchRow[],
 ): Promise<Map<string, LabelBatch['labels']>> {
   const out = new Map<string, LabelBatch['labels']>(batches.map((b) => [b.id, []]));
@@ -162,9 +164,10 @@ async function cellsOf(
       ORDER BY c.batch_id, c.sort`,
     [batches.map((b) => b.id)],
   );
-  const kindOf = new Map(batches.map((b) => [b.id, b.kind]));
+  const batchById = new Map(batches.map((b) => [b.id, b]));
   for (const r of rows) {
-    out.get(r.batch_id)?.push(cellOf(publicUrl, kindOf.get(r.batch_id) ?? 'things', r));
+    const b = batchById.get(r.batch_id) as BatchRow;
+    out.get(r.batch_id)?.push(cellOf(addressFor(publicUrl, addresses, b.location_id), b.kind, r));
   }
   return out;
 }
@@ -239,6 +242,7 @@ export async function getBatch(
   client: pg.ClientBase,
   publicUrl: string,
   id: string,
+  addresses?: LocationAddresses,
 ): Promise<LabelBatch> {
   const { rows } = await client.query<BatchRow>(
     `SELECT ${BATCH_COLUMNS} FROM public.label_batches b WHERE b.id = $1`,
@@ -246,7 +250,7 @@ export async function getBatch(
   );
   const b = rows[0];
   if (!b) throw notFound();
-  return batchOf(b, (await cellsOf(client, publicUrl, [b])).get(b.id) ?? []);
+  return batchOf(b, (await cellsOf(client, publicUrl, addresses, [b])).get(b.id) ?? []);
 }
 
 /** GET /api/v1/labels/batches?locationId&cursor: newest first. */
@@ -255,6 +259,7 @@ export async function listBatches(
   publicUrl: string,
   locationId: string | null,
   page: PageRequest<[string, string]>,
+  addresses?: LocationAddresses,
 ): Promise<{ items: LabelBatch[]; next_cursor: string | null }> {
   const after = page.after;
   const { rows } = await client.query<BatchRow>(
@@ -266,7 +271,7 @@ export async function listBatches(
     [locationId, after?.[0] ?? null, after?.[1] ?? null, page.limit + 1],
   );
   const items = rows.slice(0, page.limit);
-  const cells = await cellsOf(client, publicUrl, items);
+  const cells = await cellsOf(client, publicUrl, addresses, items);
   const last = items.at(-1);
   return {
     items: items.map((b) => batchOf(b, cells.get(b.id) ?? [])),
@@ -455,6 +460,7 @@ export async function createBatch(
   ctx: Ctx,
   publicUrl: string,
   body: CreateBatchBody,
+  addresses?: LocationAddresses,
 ): Promise<CreateBatchResult | LabelBatchPreview> {
   const { client, tx, scope } = ctx;
   const locationId = body.locationId.toLowerCase();
@@ -506,7 +512,12 @@ export async function createBatch(
     return body.kind === 'blank'
       ? { labels: [], blank: body.blankCount as number, excluded, unconfirmed: null }
       : {
-          labels: await previewCells(client, publicUrl, body.kind, picked.codes),
+          labels: await previewCells(
+            client,
+            addressFor(publicUrl, addresses, locationId),
+            body.kind,
+            picked.codes,
+          ),
           blank: 0,
           excluded,
           unconfirmed: await unconfirmedWith(client, locationId, body.kind, picked.codes),
@@ -547,7 +558,7 @@ export async function createBatch(
     },
     requestId: ctx.requestId,
   });
-  return { batch: await getBatch(client, publicUrl, id), excluded };
+  return { batch: await getBatch(client, publicUrl, id, addresses), excluded };
 }
 
 /** The newest batch of the location still waiting for "Printed OK?" (not set aside) that holds
@@ -576,7 +587,12 @@ async function unconfirmedWith(
 }
 
 /** POST /api/v1/labels/batches/:id/printed ("Printed OK?"): idempotent, the first time kept. */
-export async function markPrinted(ctx: Ctx, publicUrl: string, id: string): Promise<LabelBatch> {
+export async function markPrinted(
+  ctx: Ctx,
+  publicUrl: string,
+  id: string,
+  addresses?: LocationAddresses,
+): Promise<LabelBatch> {
   const { client, tx, scope } = ctx;
   const { rows } = await client.query<{ location_id: string; printed_confirmed_at: Date | null }>(
     'SELECT location_id, printed_confirmed_at FROM public.label_batches WHERE id = $1',
@@ -612,12 +628,17 @@ export async function markPrinted(ctx: Ctx, publicUrl: string, id: string): Prom
       requestId: ctx.requestId,
     });
   }
-  return getBatch(client, publicUrl, id);
+  return getBatch(client, publicUrl, id, addresses);
 }
 
 /** POST /api/v1/labels/batches/:id/dismiss ("Not printed"): sets an unconfirmed batch aside,
  * once; a batch confirmed printed can't be (400). */
-export async function dismissBatch(ctx: Ctx, publicUrl: string, id: string): Promise<LabelBatch> {
+export async function dismissBatch(
+  ctx: Ctx,
+  publicUrl: string,
+  id: string,
+  addresses?: LocationAddresses,
+): Promise<LabelBatch> {
   const { client, tx, scope } = ctx;
   const { rows } = await client.query<{
     location_id: string;
@@ -643,7 +664,7 @@ export async function dismissBatch(ctx: Ctx, publicUrl: string, id: string): Pro
       requestId: ctx.requestId,
     });
   }
-  return getBatch(client, publicUrl, id);
+  return getBatch(client, publicUrl, id, addresses);
 }
 
 /** GET /api/v1/labels/summary?locationId&placeId: Home's checklist, the labels screen and a

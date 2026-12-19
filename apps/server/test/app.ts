@@ -1,5 +1,6 @@
 import type { LightMyRequestResponse } from 'fastify';
 import type { AuthDeps } from '../src/auth/auth.js';
+import type { LocationAddresses } from '../src/config/location-addresses.js';
 import type { Pools } from '../src/db/pools.js';
 import { buildApp, type KeptApp } from '../src/http/app.js';
 import type { Mail } from '../src/mail/mailer.js';
@@ -75,6 +76,8 @@ export type TestAppOptions = {
   httpSignInDays?: number;
   /** KEPT_EXTRA_ADDRESSES, as loadEnv leaves it; default none. */
   extraAddresses?: readonly string[];
+  /** KEPT_LOCATION_ADDRESSES, as loadEnv leaves it; default none. */
+  locationAddresses?: LocationAddresses;
 };
 
 export async function testApp(db: TestDb, opts: TestAppOptions = {}): Promise<TestApp> {
@@ -99,6 +102,7 @@ export async function testApp(db: TestDb, opts: TestAppOptions = {}): Promise<Te
       KEPT_TRUSTED_PROXIES: opts.trustedProxies ?? [],
       ...httpSignInDays,
       ...extraAddresses,
+      ...(opts.locationAddresses ? { KEPT_LOCATION_ADDRESSES: opts.locationAddresses } : {}),
       ...(opts.appMode ? { KEPT_HA: true } : {}),
       ...(opts.haTrustGroups ? { KEPT_HA_TRUST_GROUPS: true } : {}),
       ...(opts.signupOpenEnv !== undefined ? { KEPT_SIGNUP_OPEN: opts.signupOpenEnv } : {}),

@@ -60,6 +60,7 @@ import { toErrorReply } from './errors.js';
 import { type BuildInfo, healthRoutes } from './health.js';
 import { ingressCookieHeader, ingressFraming, ingressHook } from './ingress.js';
 import { dbModuleLoader, type ModuleLoader, modulePreHandler } from './modules.js';
+import { ownAddressRoutes } from './own-address.js';
 import { proxyReturnRoutes } from './proxy-return.js';
 import { type InventoryDeps, registerInventoryRoutes } from './routes.js';
 import { shareGuard, shareRoutes } from './share.js';
@@ -83,6 +84,7 @@ export type AppEnv = Pick<Env, 'KEPT_PUBLIC_URL'> &
       | 'KEPT_HSTS'
       | 'KEPT_HTTP_SIGN_IN_DAYS'
       | 'KEPT_EXTRA_ADDRESSES'
+      | 'KEPT_LOCATION_ADDRESSES'
       | 'KEPT_SIGNUP_OPEN'
       | 'KEPT_BARCODE_LOOKUP'
       | 'KEPT_BARCODE_CONTACT'
@@ -363,7 +365,16 @@ export async function buildApp(opts: AppOptions): Promise<KeptApp> {
     app.swagger(),
   );
 
-  if (web) await webRoutes(app, web);
+  if (web) {
+    await webRoutes(app, web);
+    await ownAddressRoutes(app, {
+      pools: opts.pools,
+      web,
+      publicUrl: opts.env.KEPT_PUBLIC_URL,
+      extraAddresses: opts.env.KEPT_EXTRA_ADDRESSES ?? [],
+      locationAddresses: opts.env.KEPT_LOCATION_ADDRESSES ?? new Map(),
+    });
+  }
   await shareRoutes(app);
   await proxyReturnRoutes(app);
 

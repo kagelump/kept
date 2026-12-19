@@ -14,6 +14,7 @@ import { renderSVG } from 'uqr';
 import { z } from 'zod';
 import { actorOf } from '../audit/actor.js';
 import { auditedMany } from '../audit/audited.js';
+import { addressFor, type LocationAddresses } from '../config/location-addresses.js';
 import type { Pools } from '../db/pools.js';
 import { type Scope, type Tx, withScope, withSystem } from '../db/scope.js';
 import { AppError, forbidden, notFound } from '../http/errors.js';
@@ -870,6 +871,8 @@ export type ReportJobDeps = {
   files: FileStorage | null;
   /** KEPT_PUBLIC_URL: the footer's instance, and what a QR code opens (`/l/<code>`, D120). */
   publicUrl: string;
+  /** KEPT_LOCATION_ADDRESSES: the locations whose links use an address of their own. */
+  locationAddresses?: LocationAddresses | undefined;
   log: { info: (obj: object, msg: string) => void; error: (obj: object, msg: string) => void };
   /** Render limits (tests). */
   render?: { memoryMb?: number; timeoutMs?: number };
@@ -944,7 +947,13 @@ export async function readBlob(files: FileStorage, key: string): Promise<Buffer>
  */
 export type PreparedReport = {
   template: TemplateKind;
-  things: readonly { id: string; thumbKey: string | null; shortCode: string | null }[];
+  things: readonly {
+    id: string;
+    thumbKey: string | null;
+    shortCode: string | null;
+    /** Whose address its QR code opens (KEPT_LOCATION_ADDRESSES); none: the main one. */
+    locationId?: string;
+  }[];
   qr: boolean;
   view: (made: { withPhoto: ReadonlySet<string>; withQr: ReadonlySet<string> }) => unknown;
   /** How each photo is made: THUMB_PX square, cropped (`cover`), unless the report needs more
@@ -952,7 +961,11 @@ export type PreparedReport = {
   photo?: { px: number; fit: 'cover' | 'inside' };
 };
 
-type PrepareContext = { publicUrl: string; now: () => Date };
+type PrepareContext = {
+  publicUrl: string;
+  locationAddresses?: LocationAddresses | undefined;
+  now: () => Date;
+};
 
 async function prepareInventory(
   tx: Tx,
@@ -1009,7 +1022,12 @@ async function prepareVehicle(
   return {
     template: 'vehicle_history',
     things: [
-      { id: g.thing.id, thumbKey: g.thing.thumbKey, shortCode: g.thing.shortCode },
+      {
+        id: g.thing.id,
+        thumbKey: g.thing.thumbKey,
+        shortCode: g.thing.shortCode,
+        locationId: g.thing.locationId,
+      },
       ...g.proofs.map((p) => ({ id: p.id, thumbKey: p.proofKey, shortCode: null })),
       ...g.services.flatMap((s) =>
         s.invoices.map((i) => ({ id: i.id, thumbKey: i.thumbKey, shortCode: null })),
@@ -1060,7 +1078,12 @@ async function prepareMove(
   const g = await gatherMove(client, options);
   return {
     template: 'move',
-    things: g.boxes.map((b) => ({ id: b.containerId, thumbKey: null, shortCode: b.shortCode })),
+    things: g.boxes.map((b) => ({
+      id: b.containerId,
+      thumbKey: null,
+      shortCode: b.shortCode,
+      locationId: b.locationId,
+    })),
     qr: true,
     view: ({ withQr }) =>
       buildMoveView(g, options, { instance: hostOf(ctx.publicUrl), now: ctx.now(), withQr }),
@@ -1083,6 +1106,7 @@ export async function prepareInsurance(
     view: ({ withPhoto }) =>
       buildInsuranceView(gathered, options, {
         publicUrl: ctx.publicUrl,
+        linkUrl: addressFor(ctx.publicUrl, ctx.locationAddresses, options.locationId),
         now: ctx.now(),
         withPhoto,
       }),
@@ -1100,6 +1124,7 @@ export async function renderPrepared(
   prepared: PreparedReport,
   opts: {
     publicUrl: string;
+    locationAddresses?: LocationAddresses | undefined;
     log: ReportJobDeps['log'];
     render?: RenderOptions;
     onProgress?: (done: number) => Promise<unknown>;
@@ -1131,7 +1156,10 @@ export async function renderPrepared(
       }
     }
     if (prepared.qr && t.shortCode) {
-      const svg = renderSVG(`${opts.publicUrl}/l/${t.shortCode}`, { ecc: 'M', border: 1 });
+      const base = t.locationId
+        ? addressFor(opts.publicUrl, opts.locationAddresses, t.locationId)
+        : opts.publicUrl;
+      const svg = renderSVG(`${base}/l/${t.shortCode}`, { ecc: 'M', border: 1 });
       await writeFile(path.join(dir, 'qr', `${t.id}.svg`), svg);
       withQr.add(t.id);
     }
@@ -1183,16 +1211,17 @@ export async function runReport(
   let dir: string | null = null;
   try {
     const publicUrl = deps.publicUrl.replace(/\/+$/, '');
+    const ctx: PrepareContext = { publicUrl, locationAddresses: deps.locationAddresses, now };
     const prepared = await inScope(deps, scope, (tx, c) =>
       run.kind === 'insurance'
-        ? prepareInsurance(tx, c, scope, run.options as InsuranceOptions, { publicUrl, now })
+        ? prepareInsurance(tx, c, scope, run.options as InsuranceOptions, ctx)
         : run.kind === 'vehicle_history'
-          ? prepareVehicle(tx, c, scope, run.options as VehicleReportOptions, { publicUrl, now })
+          ? prepareVehicle(tx, c, scope, run.options as VehicleReportOptions, ctx)
           : run.kind === 'condition'
-            ? prepareCondition(c, run.options as ConditionReportOptions, { publicUrl, now })
+            ? prepareCondition(c, run.options as ConditionReportOptions, ctx)
             : run.kind === 'move'
-              ? prepareMove(c, run.options as MoveReportOptions, { publicUrl, now })
-              : prepareInventory(tx, c, scope, run, { publicUrl, now }),
+              ? prepareMove(c, run.options as MoveReportOptions, ctx)
+              : prepareInventory(tx, c, scope, run, ctx),
     );
     const total = prepared.things.length + 1;
     await setProgress(deps, scope, runId, 0, total);
@@ -1201,6 +1230,7 @@ export async function runReport(
     dir = await mkdtemp(path.join(files.tmpDir, 'report-'));
     const rendered = await renderPrepared(files, dir, prepared, {
       publicUrl,
+      locationAddresses: deps.locationAddresses,
       log: deps.log,
       render: deps.render ?? {},
       onProgress: (done) => setProgress(deps, scope, runId, done, total),

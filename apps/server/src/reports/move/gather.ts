@@ -32,6 +32,7 @@ export type GatheredLine = {
 
 export type GatheredBox = {
   containerId: string;
+  locationId: string;
   number: number;
   name: string;
   shortCode: string | null;
@@ -72,13 +73,14 @@ export async function gatherMove(
 
   const { rows: boxes } = await client.query<{
     container_id: string;
+    location_id: string;
     number: number;
     state: BoxState;
     name: string | null;
     room: string | null;
     short_code: string | null;
   }>(
-    `SELECT b.container_id, b.number, b.state, t.name, d.name AS room,
+    `SELECT b.container_id, t.location_id, b.number, b.state, t.name, d.name AS room,
             (SELECT s.code FROM public.short_ids s
               WHERE s.thing_id = b.container_id AND s.is_primary AND s.state = 'assigned'
               LIMIT 1) AS short_code
@@ -133,6 +135,7 @@ export async function gatherMove(
       const all = byBox.get(b.container_id) ?? [];
       return {
         containerId: b.container_id,
+        locationId: b.location_id,
         number: b.number,
         name: b.name ?? '',
         shortCode: b.short_code,

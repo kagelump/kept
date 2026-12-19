@@ -7,6 +7,7 @@ import { actorOf } from '../audit/actor.js';
 import { audited } from '../audit/audited.js';
 import { rateLimited, requireScope } from '../auth/http.js';
 import { limiterKey, reserveInWindow } from '../auth/sign-in-limiter.js';
+import { addressFor } from '../config/location-addresses.js';
 import type { SecretKeys } from '../crypto/keyring.js';
 import { type Scope, withScope } from '../db/scope.js';
 import type { KeptApp } from '../http/app.js';
@@ -185,6 +186,10 @@ export async function labelWebhookRoutes(app: KeptApp, deps: InventoryDeps): Pro
     }
     return deps.secretKeys;
   }
+
+  /** The address the location's labels link to. */
+  const linkBase = (locationId: string) =>
+    addressFor(deps.env.KEPT_PUBLIC_URL, deps.env.KEPT_LOCATION_ADDRESSES, locationId);
 
   /** The webhook opened, as kept_system, for a request that passed kept_app's checks. */
   async function openOf(locationId: string) {
@@ -416,7 +421,7 @@ export async function labelWebhookRoutes(app: KeptApp, deps: InventoryDeps): Pro
         url: opened.url,
         headerName: opened.headerName,
         config: opened.config,
-        payload: labelPayloadSample(deps.env.KEPT_PUBLIC_URL, opened.config.params),
+        payload: labelPayloadSample(linkBase(locationId), opened.config.params),
         allowPrivate: await allowPrivateAddresses(pools),
         ...(timeoutMs ? { timeoutMs } : {}),
       });
@@ -521,7 +526,7 @@ export async function labelWebhookRoutes(app: KeptApp, deps: InventoryDeps): Pro
           return await labelPayload(client, {
             target,
             copies,
-            publicUrl: deps.env.KEPT_PUBLIC_URL,
+            publicUrl: linkBase(locationId),
             params: opened.config.params,
             now: new Date(),
           });

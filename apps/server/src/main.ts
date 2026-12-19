@@ -226,6 +226,7 @@ export async function startKept(env: Env, opts: StartOptions = {}): Promise<Runn
           stopping: stopping.signal,
           mailer,
           publicUrl: env.KEPT_PUBLIC_URL,
+          locationAddresses: env.KEPT_LOCATION_ADDRESSES,
           files,
           ai,
           sendTenant: async (client, name, data, options) => {

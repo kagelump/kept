@@ -269,6 +269,7 @@ export async function incidentRoutes(app: KeptApp, deps: InventoryDeps): Promise
             req.body?.days ?? LINK_DAYS_DEFAULT,
             publicUrl,
             req.id,
+            deps.env.KEPT_LOCATION_ADDRESSES,
           ),
         }),
         // The URL carries the token: a replay says the link was made, and never repeats it.

@@ -91,6 +91,7 @@ export function factsOf(item: ReminderItem): ReminderFacts {
     dueValue: item.dueValue,
     unit: item.unit,
     link: item.link,
+    url: item.url,
     meter: item.meter ?? null,
   };
 }
@@ -303,7 +304,8 @@ function relaySender(deps: SenderDeps): ChannelSender {
           : null;
       const res = await sendRelay(
         openRelayConfig(deps.keyring(), channel.id, channel.kind, channel.sealed),
-        fromPush(payload, deps.publicUrl, urgent),
+        // A reminder opens on its location's address; a digest, a test and an alert on the main one.
+        fromPush(payload, message.mode === 'immediate' ? message.item.url : deps.publicUrl, urgent),
         {
           allowPrivate: await webhookAllowsPrivate(deps.pools),
           appriseUrl: deps.appriseUrl ?? null,

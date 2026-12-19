@@ -1,5 +1,6 @@
 import type { ChannelKindBuilt } from '@kept/shared';
 import type pg from 'pg';
+import type { LocationAddresses } from '../config/location-addresses.js';
 import { withSystem } from '../db/scope.js';
 import { type ChannelMessage, type ChannelTarget, errorCode, type SendOutcome } from './channel.js';
 import { OCCURRENCE_COLUMNS, type OccurrenceRow, reminderItems } from './items.js';
@@ -23,6 +24,8 @@ import { loadUsers, type RecipientDeps } from './recipients.js';
 export type DeliverDeps = RecipientDeps & {
   /** KEPT_PUBLIC_URL, for the deep links. */
   publicUrl: string;
+  /** KEPT_LOCATION_ADDRESSES: the locations whose links use an address of their own. */
+  locationAddresses?: LocationAddresses | undefined;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -107,7 +110,7 @@ async function deliverOne(
       if (!target || target.userId !== data.userId) {
         return { status: 'skipped', error: 'channel_gone' };
       }
-      const [item] = await reminderItems(client, [occ], deps.publicUrl);
+      const [item] = await reminderItems(client, [occ], deps.publicUrl, deps.locationAddresses);
       if (!item) return { status: 'skipped', error: 'closed' };
       return sendVia(deps, client, target, { mode: 'immediate', item });
     })();

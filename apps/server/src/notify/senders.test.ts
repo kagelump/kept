@@ -602,6 +602,49 @@ describe('the ntfy and Telegram senders', () => {
     expect(row?.failing_since).not.toBeNull();
   });
 
+  it('a reminder opens on its location’s address, and each line of a digest on its own', async () => {
+    const calls: Array<{ url: string; body: string; click: string | null }> = [];
+    const senders = createChannelSenders(
+      deps({
+        keyring: () => keyring,
+        transport: {
+          relayFetch: () =>
+            (async (input: string | URL | Request, init?: RequestInit) => {
+              const body = String(init?.body);
+              calls.push({ url: String(input), body, click: JSON.parse(body).click ?? null });
+              return Response.json({ ok: true });
+            }) as typeof fetch,
+        },
+      }),
+    );
+    const user = await seedUser(db, 'own-address');
+    const to = recipient({ userId: user });
+    const ntfy = await relayChannelOf(user, {
+      kind: 'ntfy',
+      server: 'https://ntfy.example.org/',
+      topic: 'kept',
+      token: null,
+    });
+    const discord = await relayChannelOf(user, {
+      kind: 'discord',
+      url: `https://discord.com/api/webhooks/42/${'t'.repeat(60)}`,
+    });
+    const here = item();
+    const there = item({ url: `https://garage.example${here.link}` });
+    await senders.ntfy?.send(ntfy, to, { mode: 'immediate', item: there });
+    expect(calls[0]?.click).toBe(there.url);
+    await senders.discord?.send(discord, to, { mode: 'immediate', item: there });
+    expect(calls[1]?.body).toContain(there.url);
+    expect(calls[1]?.body).not.toContain(here.url);
+    await senders.discord?.send(discord, to, {
+      mode: 'digest',
+      digestOn: '2026-10-18',
+      items: [here, there],
+    });
+    expect(calls[2]?.body).toContain(here.url);
+    expect(calls[2]?.body).toContain(there.url);
+  });
+
   it('keeps tenant data out of an admin alert in a shared room: no account name, spend or raw error (#612, D413)', async () => {
     const calls: Array<Record<string, unknown>> = [];
     const senders = createChannelSenders(
