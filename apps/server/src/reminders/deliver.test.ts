@@ -32,6 +32,7 @@ import { runScan } from './scan.js';
 const db = await testDb();
 vi.setConfig({ testTimeout: 60_000 });
 const PUBLIC_URL = 'https://kept.example.test';
+const GARAGE_URL = 'https://garage.example.test';
 
 const own = <T extends pg.QueryResultRow>(sql: string, values: unknown[] = []) =>
   ownerTx(db, async (c) => (await c.query<T>(sql, values)).rows);
@@ -158,6 +159,16 @@ describe('reminder-deliver', () => {
     expect(await status(ibrahim.userId)).toEqual([
       { status: 'sent', error: null, sent_at: expect.any(Date) },
     ]);
+  });
+
+  it('links to the location’s own address when it has one (KEPT_LOCATION_ADDRESSES)', async () => {
+    const own = { ...deps(), locationAddresses: new Map([[ibrahim.locationId, GARAGE_URL]]) };
+    await runScan(own);
+    expect(await runDelivery(own, jobs[0]?.data)).toBe('sent');
+    const message = sent[0]?.message as Extract<ChannelMessage, { mode: 'immediate' }>;
+    expect(message.item.url).toBe(`${GARAGE_URL}/t/${drill}?tab=loans`);
+    // A push still carries the path alone: it opens on the address the device subscribed from.
+    expect(message.item.link).toBe(`/t/${drill}?tab=loans`);
   });
 
   it('a failed send fails the job, and the retry claims it again', async () => {

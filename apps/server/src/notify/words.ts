@@ -26,6 +26,8 @@ export type ReminderFacts = {
   unit: string | null;
   /** The item's page, a path under KEPT_PUBLIC_URL (`/t/<id>`, `/p/<id>`, `/loc/<id>`). */
   link: string;
+  /** The same page, absolute, on the location's own address; none: `link` on KEPT_PUBLIC_URL. */
+  url?: string;
   /** A stale-reading nudge's meter (step 5, D52): its kind, its own label, and the local day of
    * its latest accepted reading. */
   meter?: StaleMeter | null;

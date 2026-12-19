@@ -8,6 +8,7 @@ import { isCrockford, normaliseCrockford } from '../crypto/crockford.js';
 import { parseAccessAgents } from './access-agents.js';
 import { completeDatabaseUrls } from './db-passwords.js';
 import { effectiveMemoryBytes } from './host.js';
+import { allAnswered, parseLocationAddresses } from './location-addresses.js';
 
 export type EnvErrorCode =
   | 'invalid_env'
@@ -275,6 +276,22 @@ const schema = z.object({
     })
     .describe(
       'comma-separated exact addresses (scheme, host, port) this Kept also answers on, like `http://192.0.2.20:8080`; no wildcards, and the same `http` or `https` as `KEPT_PUBLIC_URL`, or Kept stops at startup. Each signs in separately; links, mail, passkeys and AI apps stay on `KEPT_PUBLIC_URL` ([Staying on your network](/install/home-network/#staying-on-your-network))',
+    ),
+  // Beside the two addresses above: which of them a location's links are written with
+  // (config/location-addresses.ts). loadEnv() checks each is one of them.
+  KEPT_LOCATION_ADDRESSES: z
+    .string()
+    .optional()
+    .transform((value, ctx) => {
+      try {
+        return parseLocationAddresses(value);
+      } catch (err) {
+        ctx.issues.push({ code: 'custom', message: (err as Error).message, input: value });
+        return z.NEVER;
+      }
+    })
+    .describe(
+      'comma-separated `<location id>=<address>`: the address that location’s links use (QR codes, reminders, calendar events, share links, claim packs), and where its pages go when they are opened on another of Kept’s addresses. Each is `KEPT_PUBLIC_URL` or one of `KEPT_EXTRA_ADDRESSES`, or Kept stops at startup; other locations use `KEPT_PUBLIC_URL` ([An address for each location](/install/home-network/#an-address-for-each-location))',
     ),
   KEPT_METRICS_TOKEN: z
     .string()
@@ -823,7 +840,7 @@ const SETTING_RULES: Record<string, string> = {
 
 /** Settings whose refusal says what is wrong with the value: their messages are written not to
  * repeat a secret. Other settings' messages are left out, as a value may be one. */
-const SAYS_WHY = new Set(['KEPT_EXTRA_ADDRESSES']);
+const SAYS_WHY = new Set(['KEPT_EXTRA_ADDRESSES', 'KEPT_LOCATION_ADDRESSES']);
 
 function issuePaths(error: z.ZodError): string {
   const why = new Map(
@@ -1123,6 +1140,12 @@ export async function loadEnv(
   env.KEPT_EXTRA_ADDRESSES = Object.freeze(
     withoutMainAddress(env.KEPT_PUBLIC_URL, env.KEPT_EXTRA_ADDRESSES),
   );
+  if (!allAnswered(env.KEPT_LOCATION_ADDRESSES, env.KEPT_PUBLIC_URL, env.KEPT_EXTRA_ADDRESSES)) {
+    throw new EnvError(
+      'invalid environment: KEPT_LOCATION_ADDRESSES: each address is KEPT_PUBLIC_URL or one of KEPT_EXTRA_ADDRESSES.',
+      'invalid_env',
+    );
+  }
 
   // Step 6 (D207): the local model runs only where its runtime is installed.
   if (

@@ -1050,6 +1050,69 @@ describe('embeddings and OIDC (S6.7)', () => {
   });
 });
 
+describe('KEPT_LOCATION_ADDRESSES', () => {
+  const HOME = '0190f3a2-0000-7000-8000-000000000001';
+  const GARAGE = '0190f3a2-0000-7000-8000-000000000002';
+  const load = async (extra: Record<string, string>) =>
+    loadEnv(
+      {
+        ...validEnv,
+        KEPT_PUBLIC_URL: 'https://kept.example',
+        KEPT_EXTRA_ADDRESSES: 'https://garage.example',
+        ...extra,
+      },
+      { configDir: await unusedConfigDir() },
+    );
+
+  it('reads each location’s address, as the browser sends it', async () => {
+    const env = await load({
+      KEPT_LOCATION_ADDRESSES: `${GARAGE.toUpperCase()}=HTTPS://garage.example/, ${HOME}=https://kept.example`,
+    });
+    expect([...env.KEPT_LOCATION_ADDRESSES]).toEqual([
+      [GARAGE, 'https://garage.example'],
+      [HOME, 'https://kept.example'],
+    ]);
+  });
+
+  it('unset and the empty value compose passes both leave it empty', async () => {
+    expect((await load({})).KEPT_LOCATION_ADDRESSES.size).toBe(0);
+    expect((await load({ KEPT_LOCATION_ADDRESSES: '' })).KEPT_LOCATION_ADDRESSES.size).toBe(0);
+  });
+
+  it.each([
+    ['garage=https://garage.example', 'starts with the location’s id'],
+    [GARAGE, 'starts with the location’s id'],
+    [`${GARAGE}=`, 'no address'],
+    [`${GARAGE}=garage.example`, 'starts with http'],
+    [`${GARAGE}=https://garage.example/app`, 'no path'],
+    [`${GARAGE}=https://*.example`, 'no wildcards'],
+  ])('stops startup on %s, saying why', async (value, why) => {
+    const refused = load({ KEPT_LOCATION_ADDRESSES: value });
+    await expect(refused).rejects.toMatchObject({ code: 'invalid_env' });
+    await expect(refused).rejects.toThrow('KEPT_LOCATION_ADDRESSES (location 1: ');
+    await expect(refused).rejects.toThrow(why);
+  });
+
+  it('stops startup on a location given twice', async () => {
+    const pair = `${GARAGE}=https://garage.example`;
+    await expect(load({ KEPT_LOCATION_ADDRESSES: `${pair},${pair}` })).rejects.toThrow(
+      'location 2: the same location twice',
+    );
+  });
+
+  it('stops startup on an address Kept doesn’t answer on, without repeating it', async () => {
+    const refused = load({ KEPT_LOCATION_ADDRESSES: `${GARAGE}=https://elsewhere.example` });
+    await expect(refused).rejects.toMatchObject({ code: 'invalid_env' });
+    await expect(refused).rejects.toThrow('KEPT_LOCATION_ADDRESSES: each address is');
+    await expect(refused).rejects.not.toThrow('elsewhere');
+    const login = load({
+      KEPT_LOCATION_ADDRESSES: `${GARAGE}=https://alfred:hunter2@garage.example`,
+    });
+    await expect(login).rejects.toMatchObject({ code: 'invalid_env' });
+    await expect(login).rejects.not.toThrow(/alfred|hunter2/);
+  });
+});
+
 describe('KEPT_EXTRA_ADDRESSES (#405)', () => {
   const load = async (extra: Record<string, string>) =>
     loadEnv(

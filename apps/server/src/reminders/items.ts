@@ -1,5 +1,6 @@
 import type { ActiveSourceType, OccurrenceKind } from '@kept/shared';
 import type pg from 'pg';
+import { addressFor, type LocationAddresses } from '../config/location-addresses.js';
 import type { StaleMeter } from '../notify/words.js';
 import type { ReminderItem, ReminderSubject } from './channel.js';
 
@@ -233,6 +234,7 @@ export async function reminderItems(
   client: pg.ClientBase,
   occurrences: readonly OccurrenceRow[],
   publicUrl: string,
+  addresses?: LocationAddresses,
 ): Promise<ReminderItem[]> {
   if (occurrences.length === 0) return [];
   const locationIds = [...new Set(occurrences.map((o) => o.location_id))];
@@ -298,7 +300,7 @@ export async function reminderItems(
       subject,
       location: { id: location.id, name: location.name, timezone: location.timezone },
       link: itemPath(o),
-      url: new URL(itemPath(o), publicUrl).toString(),
+      url: new URL(itemPath(o), addressFor(publicUrl, addresses, o.location_id)).toString(),
     });
   }
   return out;

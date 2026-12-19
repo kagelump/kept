@@ -68,7 +68,8 @@ export type ReminderItem = {
   /** The item's page, a path under KEPT_PUBLIC_URL: `/t/<id>` (with `?tab=loans` or
    * `?tab=schedules`), `/p/<id>` or `/loc/<id>` (notify/words.ts ReminderFacts.link). */
   link: string;
-  /** The same page, absolute (KEPT_PUBLIC_URL + `link`). */
+  /** The same page, absolute: `link` on the location's address (KEPT_LOCATION_ADDRESSES, else
+   * KEPT_PUBLIC_URL). */
   url: string;
 };
 

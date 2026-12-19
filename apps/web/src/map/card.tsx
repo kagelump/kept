@@ -78,6 +78,8 @@ export type CardProps = {
   arranging: boolean;
   /** Counts is on in the map's location (#506): the room card offers "Count this room". */
   countsOn?: boolean;
+  /** The address the map's location uses for its links, when it has its own. */
+  ownAddress?: string | undefined;
   /** A thing picked from an Inside list, shown as its own card. */
   inner: string | null;
   setInner: (id: string | null) => void;
@@ -206,10 +208,18 @@ function StatusRows({ rows }: { rows: MapAttention[] }) {
 }
 
 /** The label: Kept's own QR (the address a printed label carries, D120) and the short ID. */
-function IdBlock({ code, place }: { code: string | null; place: boolean }) {
+function IdBlock({
+  code,
+  place,
+  address,
+}: {
+  code: string | null;
+  place: boolean;
+  address: string | undefined;
+}) {
   const { t } = useLingui();
   if (!code) return null;
-  const url = `${publicOrigin()}/l/${code}`;
+  const url = `${publicOrigin(address)}/l/${code}`;
   const printed = printedCode(code);
   return (
     <div className="kmap-idrow">
@@ -486,7 +496,7 @@ export function MapCard(p: CardProps) {
           onClose={p.onClose}
         />
         <StatusRows rows={contents.rows.get(p.inner) ?? []} />
-        <IdBlock code={code} place={false} />
+        <IdBlock code={code} place={false} address={p.ownAddress} />
         <ThingFacts id={p.inner} />
         <div className="kmap-row kmap-open">
           <OpenLink id={p.inner} subject="thing" />
@@ -554,7 +564,7 @@ export function MapCard(p: CardProps) {
             <Trans>Nothing in it yet.</Trans>
           </p>
         )}
-        <IdBlock code={compartment.shortCode} place />
+        <IdBlock code={compartment.shortCode} place address={p.ownAddress} />
         <div className="kmap-row kmap-open">
           <OpenLink id={compartment.id} subject="place" />
         </div>
@@ -943,7 +953,11 @@ export function MapCard(p: CardProps) {
       {buttons}
       {shape}
       {p.arranging ? null : cells}
-      <IdBlock code={it.shortCode} place={it.subject === 'place' || it.isContainer} />
+      <IdBlock
+        code={it.shortCode}
+        place={it.subject === 'place' || it.isContainer}
+        address={p.ownAddress}
+      />
       {it.subject === 'thing' ? <ThingFacts id={it.id} /> : null}
       {it.subject === 'place' && p.here === it.id ? null : (
         <div className="kmap-row kmap-open">

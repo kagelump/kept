@@ -477,7 +477,7 @@ function table(locale: MailLocale): NotifyTable {
       return {
         subject: headline,
         paragraphs: [`${headline}.`, where],
-        action: { label: t.open, url: page(ctx, m.item.link) },
+        action: { label: t.open, url: page(ctx, m.item.url ?? m.item.link) },
         footnote: t.reminderFootnote(page(ctx, SETTINGS)),
       };
     },
@@ -489,7 +489,7 @@ function table(locale: MailLocale): NotifyTable {
           t.digestIntro(day),
           ...m.items.map((f) => {
             const { headline, where } = lines(locale, f, ctx);
-            return `${headline}. ${where}. ${page(ctx, f.link)}`;
+            return `${headline}. ${where}. ${page(ctx, f.url ?? f.link)}`;
           }),
         ],
         action: { label: t.openKept, url: page(ctx, '/') },

@@ -439,8 +439,10 @@ function safeTimeZone(tz: string): string {
 }
 
 export type InsuranceViewContext = {
-  /** KEPT_PUBLIC_URL without a trailing slash: the footer's host and the links into Kept. */
+  /** KEPT_PUBLIC_URL without a trailing slash: the footer's host. */
   publicUrl: string;
+  /** The location's address without a trailing slash, for the links into Kept; none: `publicUrl`. */
+  linkUrl?: string;
   now: Date;
   withPhoto: ReadonlySet<string>;
 };
@@ -522,7 +524,7 @@ export function buildInsuranceView(
             value: t.value !== null && t.valueCurrency ? money(t.value, t.valueCurrency) : '',
             valuedOn: t.valuedOn ? day(t.valuedOn) : '',
             receipts: g.moneyShown ? nf.format(t.receipts) : '',
-            link: `${ctx.publicUrl}/t/${t.id}`,
+            link: `${ctx.linkUrl ?? ctx.publicUrl}/t/${t.id}`,
           }),
         ),
       };

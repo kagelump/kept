@@ -1,5 +1,6 @@
 import type pg from 'pg';
 import { isUndeliverableEmail } from '../auth/emails.js';
+import { addressFor, type LocationAddresses } from '../config/location-addresses.js';
 import type { Keyring, Sealed } from '../crypto/envelope.js';
 import type { Pools } from '../db/pools.js';
 import { withSystem } from '../db/scope.js';
@@ -32,6 +33,8 @@ export type WebhookJobDeps = {
   pools: Pick<Pools, 'system' | 'auth'>;
   mailer: Mailer;
   publicUrl: string;
+  /** KEPT_LOCATION_ADDRESSES: the locations whose links use an address of their own. */
+  locationAddresses?: LocationAddresses | undefined;
   /** The keyring that opens the channel's sealed config. */
   keyring: () => Keyring;
   log?: Log;
@@ -90,7 +93,8 @@ export async function runChannelWebhook(
   const target = await withSystem(deps.pools.system, (_tx, c) => targetOf(c, data));
   if (target?.state !== 'open') return 'nothing';
   const config = openWebhookConfig(deps.keyring(), data.channelId, target.config_ciphertext);
-  const res = await postWebhook(config, reminderEnvelope(deps.publicUrl, data.channelId, target), {
+  const base = addressFor(deps.publicUrl, deps.locationAddresses, target.location_id);
+  const res = await postWebhook(config, reminderEnvelope(base, data.channelId, target), {
     allowPrivate: await webhookAllowsPrivate(deps.pools),
     ...(deps.fetchFor ? { fetchFor: deps.fetchFor } : {}),
   });
@@ -161,6 +165,7 @@ export function notifyJobs(deps: SystemJobDeps): JobDefinition[] {
             pools: deps.pools,
             mailer: deps.mailer,
             publicUrl: deps.publicUrl,
+            locationAddresses: deps.locationAddresses,
             keyring: () => keys.get().keyring,
             log: deps.log,
           },

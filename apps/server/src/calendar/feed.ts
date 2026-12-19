@@ -10,6 +10,7 @@ import {
   type Role,
 } from '@kept/shared';
 import type pg from 'pg';
+import { addressFor, type LocationAddresses } from '../config/location-addresses.js';
 import { mailLocale } from '../mail/messages.js';
 import { effectivePreference, myPreferences, storedMap } from '../notify/prefs.js';
 import { type ReminderFacts, reminderWords, shortTitle } from '../notify/words.js';
@@ -97,6 +98,7 @@ export async function buildFeed(
   client: pg.ClientBase,
   publicUrl: string,
   now = new Date(),
+  addresses?: LocationAddresses,
 ): Promise<string> {
   const { rows: profile } = await client.query<{ locale: string; region: string | null }>(
     'SELECT locale, region FROM public.user_profiles WHERE user_id = kept.current_user_id()',
@@ -124,6 +126,7 @@ export async function buildFeed(
     // A nudge to read a meter and low stock are no day to keep: not in the calendar.
     ACTIVE_SOURCE_TYPES.filter((s) => s !== 'reading_stale' && s !== 'stock'),
   ]);
+  // Always the main address: a calendar app takes a new uid for a new event.
   const host = new URL(publicUrl).host;
   const events: AllDayEvent[] = rows.filter(wanted).map((r) => {
     const type = r.thing_id ? 'thing' : r.place_id ? 'place' : 'location';
@@ -146,7 +149,7 @@ export async function buildFeed(
       date: r.due_on,
       summary: shortTitle(words, facts),
       description: words.where(facts),
-      url: new URL(link, publicUrl).toString(),
+      url: new URL(link, addressFor(publicUrl, addresses, r.location_id)).toString(),
     };
   });
   return writeCalendar({ prodId: '-//Kept//Calendar feed//EN', name: 'Kept', stamp: now, events });

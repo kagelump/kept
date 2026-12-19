@@ -36,6 +36,7 @@ export function reportJobs(deps: SystemJobDeps): JobDefinition[] {
             pools: { app },
             files: deps.files ?? null,
             publicUrl: deps.publicUrl,
+            locationAddresses: deps.locationAddresses,
             log: deps.log,
             // 1.3 (D228): a run asked to be mailed goes to the requester's verified address.
             mail: { send: (m) => deps.mailer.send(m), addressOf: (id) => mailAddressOf(deps, id) },

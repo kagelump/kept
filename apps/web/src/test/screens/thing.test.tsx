@@ -480,6 +480,15 @@ describe('a viewer’s thing detail', () => {
     await waitFor(async () => expect(await copied()).toBe(`${window.location.origin}/t/5MT0QD`));
   });
 
+  it('copies the address of a location that has its own (KEPT_LOCATION_ADDRESSES)', async () => {
+    const own = 'https://cabin.example.org';
+    const state = withHome((h) => Object.assign(h, { role: 'viewer', ownAddress: own }));
+    const { user } = await renderApp(`/t/${T.tv}`, { state });
+    await findHeading('Samsung TV, 55″');
+    await user.click(screen.getByRole('button', { name: 'Copy link' }));
+    await waitFor(async () => expect(await copied()).toBe(`${own}/t/5MT0QD`));
+  });
+
   it('sees no price and no Reveal', async () => {
     await renderApp(`/t/${T.tv}`, { state: viewer() });
     await findHeading('Samsung TV, 55″');

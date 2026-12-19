@@ -9,6 +9,7 @@ import yazl from 'yazl';
 import { z } from 'zod';
 import { actorOf } from '../audit/actor.js';
 import { audited } from '../audit/audited.js';
+import { addressFor, type LocationAddresses } from '../config/location-addresses.js';
 import type { Pools } from '../db/pools.js';
 import { type Scope, type Tx, withScope, withSystem } from '../db/scope.js';
 import { downloadName } from '../files/views.js';
@@ -290,6 +291,7 @@ export async function createPackLink(
   days: number,
   publicUrl: string,
   requestId: string,
+  addresses?: LocationAddresses,
 ): Promise<{ url: string; expiresAt: string }> {
   const run = await readRun(client, id, true);
   if (statusOf(run) !== 'done') throw conflict('The claim pack is not ready, or has expired.');
@@ -311,7 +313,8 @@ export async function createPackLink(
     after: { link_expires_at: expiresAt },
     requestId,
   });
-  return { url: `${publicUrl.replace(/\/+$/, '')}/x/${token}`, expiresAt: expiresAt.toISOString() };
+  const base = addressFor(publicUrl, addresses, run.location_id).replace(/\/+$/, '');
+  return { url: `${base}/x/${token}`, expiresAt: expiresAt.toISOString() };
 }
 
 export async function revokePackLink(
@@ -343,6 +346,8 @@ export type ClaimPackDeps = {
   pools: Pick<Pools, 'app' | 'system'>;
   files: FileStorage | null;
   publicUrl: string;
+  /** KEPT_LOCATION_ADDRESSES: the locations whose links use an address of their own. */
+  locationAddresses?: LocationAddresses | undefined;
   log: { info: (obj: object, msg: string) => void; error: (obj: object, msg: string) => void };
   render?: { memoryMb?: number; timeoutMs?: number };
   now?: () => Date;
@@ -576,7 +581,7 @@ export async function buildClaimPack(
         c,
         scope,
         { ...options, ...(claimed.thing_ids ? { thingIds: claimed.thing_ids } : {}) },
-        { publicUrl, now },
+        { publicUrl, locationAddresses: deps.locationAddresses, now },
       );
       const t = p.things as unknown as {
         id: string;
@@ -603,6 +608,7 @@ export async function buildClaimPack(
     dir = await mkdtemp(path.join(files.tmpDir, 'claim-pack-'));
     const rendered = await renderPrepared(files, path.join(dir, 'report'), prepared, {
       publicUrl,
+      locationAddresses: deps.locationAddresses,
       log: deps.log,
       render: deps.render ?? {},
     });

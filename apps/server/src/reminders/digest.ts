@@ -105,7 +105,12 @@ async function sendDigest(deps: DeliverDeps, due: Due): Promise<'sent' | 'skippe
       await mark(ids, 'skipped', !sender && ch ? 'channel_off' : 'channel_gone');
       return 'skipped';
     }
-    const items: ReminderItem[] = await reminderItems(client, live, deps.publicUrl);
+    const items: ReminderItem[] = await reminderItems(
+      client,
+      live,
+      deps.publicUrl,
+      deps.locationAddresses,
+    );
     const outcome = await sender
       .send({ id: ch.id, kind: ch.kind, userId: ch.user_id }, user, {
         mode: 'digest',

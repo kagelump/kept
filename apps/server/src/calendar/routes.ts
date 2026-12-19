@@ -145,7 +145,7 @@ export async function calendarRoutes(app: KeptApp, deps: InventoryDeps): Promise
       if (!limit.allowed) throw rateLimited(reply, limit.retryAfter);
       // Without a second factor: a feed link is not a session (require_2fa locations stay out).
       const body = await withScope(pools.app, { userId, mfa: false }, (_tx, client) =>
-        buildFeed(client, deps.env.KEPT_PUBLIC_URL),
+        buildFeed(client, deps.env.KEPT_PUBLIC_URL, new Date(), deps.env.KEPT_LOCATION_ADDRESSES),
       );
       return reply
         .code(200)

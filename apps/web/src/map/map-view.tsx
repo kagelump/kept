@@ -1362,6 +1362,7 @@ function MapBody({
               plan={plan}
               view={data}
               countsOn={access(data.locationId).moduleOn('counts')}
+              ownAddress={access(data.locationId).location?.ownAddress}
               contents={contents}
               level={plan.levels.find((l) => l.key === es.levelKey)}
               focused={es.focused}

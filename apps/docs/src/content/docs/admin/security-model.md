@@ -132,6 +132,12 @@ link stay on `KEPT_PUBLIC_URL`: a passkey is checked against that address whatev
 The cost: a page served at a listed address can act for whoever is signed in there
 ([More than one address](/install/home-network/#more-than-one-address)).
 
+`KEPT_LOCATION_ADDRESSES` (unset by default) picks which of those addresses a location's links use,
+and gives nobody any access. An address that isn't `KEPT_PUBLIC_URL` or a listed one stops startup.
+A page opened on another of Kept's addresses is redirected to its location's own only for someone
+signed in who can see it, so a short code doesn't tell a stranger which location it belongs to. `Host`
+only decides whether to redirect; where to comes from the settings.
+
 The pages are served
 with a `default-src 'self'` content security policy, may not be framed, and get HSTS when the
 public URL is HTTPS, unless `KEPT_HSTS=off` ([HSTS](/install/reverse-proxy/#hsts)).

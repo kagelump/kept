@@ -118,9 +118,12 @@ export function mainAddressElsewhere(): string | null {
  * recipe): under ingress the page's origin is Home Assistant's, which works only inside a Home
  * Assistant session, so the server names KEPT_PUBLIC_URL instead; on an extra address (D275), so
  * does `GET /setup`, as a printed label must work from anywhere. Elsewhere the page's origin.
+ *
+ * `own` is the `ownAddress` of the location the link is about (KEPT_LOCATION_ADDRESSES), which comes
+ * before all of those.
  */
-export function publicOrigin(): string {
-  const named = underIngress() ? meta('kept-public-url') : mainAddressElsewhere();
+export function publicOrigin(own?: string): string {
+  const named = own ?? (underIngress() ? meta('kept-public-url') : mainAddressElsewhere());
   if (named) {
     try {
       return new URL(named).origin;

@@ -104,6 +104,7 @@ export const NOT_IN_HA_APP = {
       'Home Assistant signs people in there',
     ]),
   ),
+  KEPT_LOCATION_ADDRESSES: 'not offered in the app; decide when someone asks',
   KEPT_AI_MOCK: 'tests only',
   KEPT_EVAL_DIR: 'development only',
   // Not offered in the app as of 1.14.4; decide when someone asks.

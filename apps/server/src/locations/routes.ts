@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { validTimeZone } from '../accounts/ensure-account.js';
 import { actorOf } from '../audit/actor.js';
 import { audited } from '../audit/audited.js';
+import type { LocationAddresses } from '../config/location-addresses.js';
 import type { Pools } from '../db/pools.js';
 import { LOCATION_KINDS } from '../db/schema/index.js';
 import type { KeptApp } from '../http/app.js';
@@ -139,9 +140,14 @@ async function oneLocation(client: import('pg').ClientBase, id: string): Promise
 
 export async function locationRoutes(
   app: KeptApp,
-  opts: { pools: Pick<Pools, 'app'> },
+  opts: { pools: Pick<Pools, 'app'>; addresses?: LocationAddresses | undefined },
 ): Promise<void> {
-  const { pools } = opts;
+  const { pools, addresses } = opts;
+  /** With the address its links use, when it has its own. */
+  const addressed = (view: LocationView): LocationView => {
+    const ownAddress = addresses?.get(view.id);
+    return ownAddress ? { ...view, ownAddress } : view;
+  };
 
   app.get(
     '/api/v1/locations',
@@ -157,7 +163,7 @@ export async function locationRoutes(
       const page = await scopedRead(pools, req, (_tx, c) =>
         locationPage(c, keysetPage(req.query, LocationKeySchema)),
       );
-      return { locations: page.items, nextCursor: nextCursor(page.next) };
+      return { locations: page.items.map(addressed), nextCursor: nextCursor(page.next) };
     },
   );
 
@@ -179,7 +185,7 @@ export async function locationRoutes(
             rooms: body.rooms,
           },
         );
-        return { status: 201, body: await oneLocation(client, id) };
+        return { status: 201, body: addressed(await oneLocation(client, id)) };
       }),
   );
 
@@ -236,7 +242,8 @@ export async function locationRoutes(
   app.get(
     '/api/v1/locations/:id',
     { schema: { params: Params, response: { 200: LocationView } } },
-    (req) => scopedRead(pools, req, (_tx, c) => oneLocation(c, req.params.id)),
+    (req) =>
+      scopedRead(pools, req, async (_tx, c) => addressed(await oneLocation(c, req.params.id))),
   );
 
   app.patch(
@@ -322,7 +329,7 @@ export async function locationRoutes(
           after: pick(after),
           requestId: req.id,
         });
-        return { status: 200, body: after };
+        return { status: 200, body: addressed(after) };
       }),
   );
 
@@ -380,7 +387,7 @@ export async function locationRoutes(
           after: { deleted_at: null },
           requestId: req.id,
         });
-        return { status: 200, body: await oneLocation(client, id) };
+        return { status: 200, body: addressed(await oneLocation(client, id)) };
       }),
   );
 
@@ -438,7 +445,7 @@ export async function locationRoutes(
           after: { preset: after.preset, modules: after.modules },
           requestId: req.id,
         });
-        return { status: 200, body: after };
+        return { status: 200, body: addressed(after) };
       }),
   );
 }
